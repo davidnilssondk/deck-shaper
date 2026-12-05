@@ -3252,6 +3252,8 @@ const STARTERS = [
   {id: 'st-fbtwin', type: 'fb', name: 'Fingerboard Twin', about: 'A 32 mm fingerboard with nose and tail the same.',
     d: {nose: 4.75, tail: 4.75, noseKick: 19, tailKick: 19, noseTaper: 5.625, tailTaper: 5.625, noseShape: 70, tailShape: 70}},
 ];
+// Set to true to show the built-in base shapes again. They are kept here, only hidden from the Library for now.
+const SHOW_STARTERS = false;
 const starterDesign = st => designOf({...defaultsFor(st.type), ...st.d, boardType: st.type});
 const starterPics = new Map();
 let startersOpen = true, hiddenStarters = new Set(), starterDel = null, starterDelTimer = null;
@@ -3288,7 +3290,7 @@ function openStarter(st){
   renderLib();
 }
 function renderStarters(list){
-  const all = STARTERS.filter(st => st.type === (isFB() ? 'fb' : 'skate')), mine = all.filter(st => !hiddenStarters.has(st.id));
+  const all = STARTERS.filter(st => st.type === (isFB() ? 'fb' : 'skate')), mine = SHOW_STARTERS ? all.filter(st => !hiddenStarters.has(st.id)) : [];
   const hidden = all.length - mine.length;
   const head = document.createElement('li'); head.className = 'lib-folder starters';
   const tw = document.createElement('button'); tw.type = 'button'; tw.className = 'tw'; tw.textContent = startersOpen ? '▾' : '▸';
@@ -3328,7 +3330,7 @@ function renderLib(){
   renderFolderPick();
   if (!items.length && !libFolders.length) {
     const li = document.createElement('li'); li.className = 'lib-empty';
-    li.textContent = 'No saved boards of your own yet. Open a base shape, or name the current board above and press Save.';
+    li.textContent = SHOW_STARTERS ? 'No saved boards of your own yet. Open a base shape, or name the current board above and press Save.' : 'No saved boards of your own yet. Name the current board above and press Save.';
     list.appendChild(li);
   }
   sortedFolders().forEach(f => {
