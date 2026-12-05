@@ -4161,6 +4161,7 @@ showLayoutPref();
     const add = (rel, href, extra) => { const l = document.createElement('link'); l.rel = rel; l.href = href; Object.assign(l, extra || {}); document.head.appendChild(l); };
     add('manifest', 'manifest.webmanifest');
     add('apple-touch-icon', 'apple-touch-icon.png');
+    add('icon', 'favicon.svg', {type: 'image/svg+xml'});
     add('icon', 'icon-192.png', {type: 'image/png'});
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(() => {});
   }
