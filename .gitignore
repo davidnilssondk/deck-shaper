@@ -1,0 +1,13 @@
+# Only the designer, its app files and docs are shared
+*
+!.gitignore
+!deck-shaper.html
+!index.html
+!README.md
+!manifest.webmanifest
+!sw.js
+!icon-192.png
+!icon-512.png
+!icon-maskable-512.png
+!apple-touch-icon.png
+!manual.html
