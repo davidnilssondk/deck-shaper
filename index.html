@@ -1047,11 +1047,26 @@ function geom(src){
   const concSlope = (y, s) => { const k = kAt(s); return k <= 0 ? mainS(y) : (1 - k)*mainS(y) + k*arcS(y, kickLift(s)); };
   // Point on the top surface, with the concave lifted along the profile normal (so it stays true in the
   // kicks), and the matching bottom point one ply-thickness away along the full surface normal.
-  const surf = (s, y) => {
+  const surfN = (s, y) => {
     const p = prof(s), sa = Math.sin(p.a), ca = Math.cos(p.a), c = conc(y, s), cs = concSlope(y, s);
     let nx = -sa, ny = ca, nz = -cs*ca; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     const tx = p.x - c*sa, tz = p.z + c*ca, th = F.thickness;
     return {top: [tx, tz, y], bot: [tx - th*nx, tz - th*ny, y - th*nz]};
+  };
+  // The board is cut out of the pressed blank straight down through the router template, so its sides
+  // are vertical all the way round. So the bottom point given with each top point is the one straight
+  // below it on the underside (the underside itself is still one ply-thickness from the top, measured
+  // square to the surface): found by stepping along the underside until it is under the top point.
+  const surf = (s, y) => {
+    const q = surfN(s, y), X = q.top[0], Y = q.top[2];
+    let ss = s, yy = y, b = q.bot;
+    for (let i=0;i<8;i++){
+      const ex = X - b[0], ey = Y - b[2];
+      if (Math.abs(ex) < 1e-7 && Math.abs(ey) < 1e-7) break;
+      ss += ex/Math.max(0.2, Math.cos(prof(ss).a)); yy += ey;
+      b = surfN(ss, yy).bot;
+    }
+    return {top: q.top, bot: [X, b[1], Y]};
   };
   const holes = [];
   [sTo,sTi,sNi,sNo].concat(dual ? [sNoOld] : []).forEach(s => [-1,1].forEach(k => holes.push({s, y:k*F.holeWide/2})));
@@ -2002,16 +2017,15 @@ function drawRulers(){
    flattened out, so it is shorter than the flat blank), with the truck holes where they really are when
    Show Truck Holes is on. It is a proper closed solid, so OBJ and STL export it ready to cut or print. */
 function templateShapes(G, C, seg = 24){
-  const X = s => G.prof(s).x;   // along the board as seen from above
   const area = r => r.reduce((a, q, i) => { const n = r[(i + 1) % r.length]; return a + q[0]*n[1] - n[0]*q[1]; }, 0)/2;
   const rings = boardRings(G), outer = rings.filter(r => area(r) > 0), inner = rings.filter(r => area(r) <= 0);
-  const v2 = (s, y) => new THREE.Vector2(X(s), -y);
+  const v2 = (s, y) => new THREE.Vector2(G.surf(s, y).top[0], -y);   // the top face's real outline from above
   const shapes = outer.map(r => { const sh = new THREE.Shape(r.map(([s, y]) => v2(s, y))); sh.ring = r; return sh; });
   const owner = (s, y) => shapes.find(sh => winding(sh.ring, s, y) !== 0) || shapes[0];
   inner.forEach(r => { const o = owner(r[0][0], r[0][1]); if (o) o.holes.push(new THREE.Path(r.map(([s, y]) => v2(s, y)))); });
   if (P.showHoles) G.holes.filter(h => !inCut(C, h.s, h.y)).forEach(h => {
     const o = owner(h.s, h.y); if (!o) return;
-    const path = new THREE.Path(); path.absarc(X(h.s), -h.y, F.holeDia/2, 0, Math.PI*2, true); o.holes.push(path);
+    const path = new THREE.Path(); path.absarc(G.surf(h.s, h.y).top[0], -h.y, F.holeDia/2, 0, Math.PI*2, true); o.holes.push(path);
   });
   // every hole must run the opposite way round to its outline, or the extruded walls face the wrong way
   shapes.forEach(sh => {
