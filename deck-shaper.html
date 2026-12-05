@@ -353,7 +353,7 @@ body:not(.fb-mode) .fb-only{display:none}
   border-right:2px solid #6b6b6b;border-bottom:2px solid #6b6b6b}
 .dock-corner:hover,.dock-corner.on{background:rgba(74,123,193,.45)}
 /* Snap-view buttons over the 3D view (tap or click: the camera glides to that view). */
-.viewbtns{position:absolute;top:8px;left:8px;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;max-width:calc(100% - 160px);z-index:3}
+.viewbtns{position:absolute;top:8px;left:8px;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:3px;max-width:calc(100% - 160px);z-index:3}
 .viewbtns button{font:500 11px var(--f-body);color:#ddd;background:rgba(40,40,40,.82);border:1px solid #4a4a4a;border-radius:4px;
   padding:3px 8px;cursor:pointer;touch-action:manipulation}
 .viewbtns button:hover{background:#4a4a4a;color:#fff}
@@ -373,6 +373,13 @@ body:not(.fb-mode) .fb-only{display:none}
 .vcube.dragging,.vcube.dragging *{cursor:grabbing !important}
 .viewbtns button[data-v=grid][aria-pressed=false]{color:#8a8a8a;text-decoration:line-through}
 .viewbtns button[data-v=measure][aria-pressed=true]{background:var(--select);border-color:var(--select);color:#fff}
+.vb-col{display:flex;flex-direction:column;gap:3px}
+.viewbtns button[data-v=ruler][aria-pressed=true]{background:#d23a3a;border-color:#d23a3a;color:#fff}
+/* Ruler: red measuring lines drawn over the 3D view */
+.ruler-svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.ruler-lbl{position:absolute;left:0;top:0;transform:translate(-50%,-140%);pointer-events:none;font:600 11px var(--f-body);color:#fff;
+  background:rgba(120,18,18,.9);border:1px solid #ff4a4a;border-radius:3px;padding:1px 6px;white-space:nowrap}
+.three.ruling canvas{cursor:crosshair}
 .meas-lbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font:600 11px var(--f-body);color:#cfe0ff;
   background:rgba(28,28,28,.82);border:1px solid rgba(111,155,230,.6);border-radius:3px;padding:1px 6px;white-space:nowrap}
 .hint3d .t{display:none}
@@ -670,7 +677,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       </section>
       <section class="sheet" id="sheet-3d">
         <div class="sheet-h" title="Drag to move this view"><h3><span class="grip" aria-hidden="true">⋮⋮</span>3D preview</h3><span class="note" id="note3d"></span></div>
-        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
+        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the board's edges and to other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
       </section>
     </div>
   </div>
@@ -1398,6 +1405,7 @@ function init3D(){
   try { floor.visible = localStorage.getItem('deckshaper-grid') !== '0'; } catch (e) {}
   const gb = document.querySelector('#viewBtns [data-v=grid]'); if (gb) gb.setAttribute('aria-pressed', String(floor.visible));
   const mb = document.querySelector('#viewBtns [data-v=measure]'); if (mb) mb.setAttribute('aria-pressed', String(measureOn));
+  setRuler(false);
   const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
   mats = {
     top: new THREE.MeshStandardMaterial({color:lin(0xE8CFA0), roughness:0.82, side:THREE.DoubleSide}),
@@ -1458,10 +1466,14 @@ function init3D(){
         e.preventDefault(); return;
       }
       const now = performance.now();
-      if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; recentre(); return; }
+      if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; if (!removeRulerAt(e)) recentre(); return; }
       lastTap = {t: now, x: e.clientX, y: e.clientY};
     }
     if (drawMode && e.button === 0 && !fingerOnly(e)) { startStroke3(e); return; }
+    if (rulerOn && !drawMode && e.button === 0 && !e.shiftKey) {   // Ruler: a drag that starts on the board measures
+      const a = rulerPick(e, null);
+      if (a) { rulerDrag = {id: e.pointerId, a: a.p, b: a.p.clone(), hover: a}; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} render(); return; }
+    }
     if (e.button === 1 || e.altKey) e.preventDefault();   // no auto-scroll on middle click, no Alt menu
     drag = {id: e.pointerId, x:e.clientX, y:e.clientY, pan: e.button === 1 || (e.button === 0 && e.shiftKey), free: {x: rot.x, y: rot.y}};
     try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
@@ -1477,6 +1489,8 @@ function init3D(){
       }
     }
     if (stroke && stroke.canvas) { if (stroke.id === e.pointerId) moveStroke(e); return; }
+    if (rulerDrag) { if (rulerDrag.id === e.pointerId) { const q = rulerPick(e, rulerDrag.a); if (q) { rulerDrag.b = q.p; rulerDrag.hover = q; } render(); } return; }
+    if (rulerOn && !drag && e.pointerType !== 'touch') { rulerHover = rulerPick(e, null); drawRulers(); }
     if (!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (drag.pan) panBy(dx, dy);
@@ -1498,10 +1512,17 @@ function init3D(){
     if (touches.size < 2) pinch = null;
     if (stroke && stroke.canvas && stroke.id === e.pointerId) { if (cancel) dropStroke(); else endStroke(); }
     if (drag && drag.id === e.pointerId) drag = null;
+    if (rulerDrag && rulerDrag.id === e.pointerId) {   // keep the line unless it was only a click
+      const l = rulerDrag; rulerDrag = null;
+      const A = toScreen(l.a), B = toScreen(l.b);
+      if (!cancel && Math.hypot(A.x - B.x, A.y - B.y) > 4 && l.a.distanceTo(l.b) > 1e-4) { l.hover = null; rulers.push(l); } else if (l.el) l.el.remove();
+      render();
+    }
     if (wasPinch) lastTap = null;   // lifting after a pinch isn't a tap
   };
   canvas.addEventListener('pointerup', e => lift(e, false));
   canvas.addEventListener('pointercancel', e => lift(e, true));
+  canvas.addEventListener('pointerleave', () => { if (rulerHover) { rulerHover = null; drawRulers(); } });
 
   /* View buttons: the camera glides to a set view. Pressing the same one again turns to its next
      variant (board upright, the other side, the next 45° corner). */
@@ -1580,7 +1601,8 @@ function init3D(){
     const noseSide = ends && ends.N.x < 0 ? -1 : 1;
     if (v === 'fit') { stopGlide(); recentre(); lastView = null; return; }
     if (v === 'grid') { setGrid(!floor.visible); return; }
-    if (v === 'measure') { measureOn = !measureOn; b.setAttribute('aria-pressed', String(measureOn)); try { localStorage.setItem('deckshaper-measure', measureOn ? '1' : '0'); } catch (e) {} update(); return; }
+    if (v === 'measure') { measureOn = !measureOn; b.setAttribute('aria-pressed', String(measureOn)); try { localStorage.setItem('deckshaper-measure', measureOn ? '1' : '0'); } catch (e) {} setRuler(rulerOn); update(); return; }
+    if (v === 'ruler') { setRuler(!rulerOn); render(); return; }
     if (v === 'top' || v === 'bottom') {
       const x = v === 'top' ? TOP : -TOP, yq = Math.round(rot.y/(2*Q))*2*Q;
       glideTo(x, again && Math.abs(rot.x - x) < 0.05 ? yq + 2*Q : yq);
@@ -1594,7 +1616,7 @@ function init3D(){
     lastView = v;
   });
   canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
-  canvas.addEventListener('dblclick', recentre);   // recentre and refit
+  canvas.addEventListener('dblclick', e => { if (!removeRulerAt(e)) recentre(); });   // remove a measuring line, or recentre and refit
   canvas.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(0.4, Math.min(2.5, dist * (1 + Math.sign(e.deltaY)*0.08))); render(); }, {passive:false});
 }
 function plyTexture(){
@@ -1814,6 +1836,124 @@ function addMeasure3D(G){
   const wrap = canvas.parentElement;
   measLabels.forEach(m => { m.el = document.createElement('span'); m.el.className = 'meas-lbl'; m.el.textContent = m.text; wrap.appendChild(m.el); });
 }
+/* Ruler: with Measure on, the Ruler button lets you drag red measuring lines across the 3D view. A drag
+   that starts on the board (or on an edge or another line) draws a line and shows its straight-line
+   length; one that starts off the board still rotates the view. The ends snap to another line's ends,
+   then to the board's edges or anywhere along another line; hold Ctrl to place an end freely. The lines
+   stay (shown while Measure is on) until you double-click one. Points are kept in world space, in board
+   units, so the length reads in the current units. */
+let rulerOn = false, rulers = [], rulerDrag = null, rulerHover = null, edgeSegs = null;
+const RULER_RED = '#ff3b3b';
+function toScreen(v){
+  const p = v.clone().project(camera);
+  return {x: (p.x + 1)/2*canvas.clientWidth, y: (1 - p.y)/2*canvas.clientHeight, z: p.z};
+}
+// The board's (and molds' and template's) edge lines in world space, gathered once per rebuild.
+function boardEdges(){
+  if (edgeSegs) return edgeSegs;
+  edgeSegs = [];
+  if (!group) return edgeSegs;
+  group.updateMatrixWorld(true);
+  const use = [mats.edge, mats.moldEdge, mats.outline];
+  group.children.forEach(o => {
+    if (!o.isLine || !use.includes(o.material)) return;
+    const a = o.geometry.attributes.position.array, n = a.length/3;
+    const v = i => new THREE.Vector3(a[i*3], a[i*3+1], a[i*3+2]).applyMatrix4(o.matrixWorld);
+    if (o.isLineSegments) for (let i=0;i+1<n;i+=2) edgeSegs.push([v(i), v(i+1)]);
+    else for (let i=0;i+1<n;i++) edgeSegs.push([v(i), v(i+1)]);
+  });
+  return edgeSegs;
+}
+// Nearest point to (mx, my) on a segment as drawn on screen: its 3D point, screen distance and depth.
+function nearOnSeg(a, b, mx, my){
+  const A = toScreen(a), B = toScreen(b);
+  if (A.z > 1 || B.z > 1) return null;
+  const dx = B.x - A.x, dy = B.y - A.y, L2 = dx*dx + dy*dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((mx - A.x)*dx + (my - A.y)*dy)/L2)) : 0;
+  const d = Math.hypot(A.x + dx*t - mx, A.y + dy*t - my);
+  const p = a.clone().lerp(b, t);
+  return {p, d, cam: p.distanceTo(camera.position)};
+}
+// Where a ruler end goes for this pointer position: {p, snap}, or null when nothing is under the pointer.
+function rulerPick(e, from){
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (!e.ctrlKey) {
+    let best = null;   // 1. another line's end
+    rulers.forEach(l => [l.a, l.b].forEach(q => {
+      const s = toScreen(q); if (s.z > 1) return;
+      const d = Math.hypot(s.x - mx, s.y - my);
+      if (d < 10 && (!best || d < best.d)) best = {p: q.clone(), d};
+    }));
+    if (best) return {p: best.p, snap: 'end'};
+    // 2. a board edge, or anywhere along another line. Of those close enough, the one nearest the
+    //    camera wins, so the edge you see beats the one behind it.
+    let near = null;
+    const consider = (a, b, kind) => { const c = nearOnSeg(a, b, mx, my); if (c && c.d < 8 && (!near || c.cam < near.cam - 1e-6)) near = {...c, snap: kind}; };
+    boardEdges().forEach(([a, b]) => consider(a, b, 'edge'));
+    rulers.forEach(l => consider(l.a, l.b, 'line'));
+    if (near) return {p: near.p, snap: near.snap};
+  }
+  // 3. the surface under the pointer
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(mx/canvas.clientWidth*2 - 1, 1 - my/canvas.clientHeight*2), camera);
+  const hit = ray.intersectObjects(group.children.filter(o => o.isMesh), false)[0];
+  if (hit) return {p: hit.point.clone(), snap: null};
+  // 4. off the board while dragging: on the plane through the start point, facing the camera
+  if (from) {
+    const n = new THREE.Vector3(); camera.getWorldDirection(n);
+    const q = new THREE.Vector3();
+    if (ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, from), q)) return {p: q, snap: null};
+  }
+  return null;
+}
+function rulerAt(e){   // the index of the line under the pointer, or -1
+  if (!measureOn || !rulers.length) return -1;
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = -1, bd = 7;
+  rulers.forEach((l, i) => { const c = nearOnSeg(l.a, l.b, mx, my); if (c && c.d < bd) { bd = c.d; best = i; } });
+  return best;
+}
+function removeRulerAt(e){
+  const i = rulerAt(e); if (i < 0) return false;
+  rulers[i].el && rulers[i].el.remove(); rulers.splice(i, 1); render(); return true;
+}
+function setRuler(on){
+  rulerOn = !!on && measureOn;
+  const b = document.querySelector('#viewBtns [data-v=ruler]');
+  if (b) { b.hidden = !measureOn; b.setAttribute('aria-pressed', String(rulerOn)); }
+  canvas.parentElement.classList.toggle('ruling', rulerOn);
+  if (!rulerOn) { rulerDrag = null; rulerHover = null; }
+  const m = canvas.parentElement.querySelector('.hint3d .m');
+  if (m) {
+    if (!m.dataset.orig) m.dataset.orig = m.textContent;
+    m.textContent = rulerOn ? 'Ruler: drag along the board to measure · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate' : m.dataset.orig;
+  }
+}
+function clearRulers(){ rulers.forEach(l => l.el && l.el.remove()); rulers = []; rulerDrag = null; }
+function drawRulers(){
+  const svg = $('rulerSvg'); if (!svg || !camera) return;
+  const show = measureOn, all = rulerDrag ? rulers.concat([rulerDrag]) : rulers, wrap = canvas.parentElement;
+  let s = '';
+  all.forEach(l => {
+    if (!l.el) { l.el = document.createElement('span'); l.el.className = 'ruler-lbl'; wrap.appendChild(l.el); }
+    const A = toScreen(l.a), B = toScreen(l.b), off = !show || A.z > 1 || B.z > 1;
+    l.el.hidden = off;
+    if (off) return;
+    s += `<line x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}" stroke="${RULER_RED}" stroke-width="2" stroke-linecap="round"/>`;
+    [A, B].forEach(q => { s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3" fill="${RULER_RED}" stroke="#2a0a0a" stroke-width="1"/>`; });
+    l.el.textContent = fmt(l.a.distanceTo(l.b), 2);
+    l.el.style.left = ((A.x + B.x)/2) + 'px'; l.el.style.top = ((A.y + B.y)/2) + 'px';
+  });
+  // the point the next end would snap to: a square on a line's end, a ring on an edge or along a line
+  const h = rulerDrag ? rulerDrag.hover : rulerHover;
+  if (show && rulerOn && h && h.snap) {
+    const q = toScreen(h.p);
+    if (q.z <= 1) s += h.snap === 'end'
+      ? `<rect x="${(q.x - 5).toFixed(1)}" y="${(q.y - 5).toFixed(1)}" width="10" height="10" fill="none" stroke="#fff" stroke-width="1.5"/>`
+      : `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="6" fill="none" stroke="#fff" stroke-width="1.5"/>`;
+  }
+  svg.innerHTML = s;
+}
 /* Router template: the finished board exactly as it looks from straight above, as a plate of Template
    Thickness lying on the floor: the same length and width as the pressed board (the kicks are not
    flattened out, so it is shorter than the flat blank), with the truck holes where they really are when
@@ -1847,7 +1987,7 @@ function buildTemplate(G, C, topY){
 }
 function build3D(G, G2){
   if (!group) return;
-  measLabels.forEach(m => m.el && m.el.remove()); measLabels = [];
+  measLabels.forEach(m => m.el && m.el.remove()); measLabels = []; edgeSegs = null;
   group.children.forEach(m => m.geometry !== holeGeo && m.geometry.dispose());
   group.clear();
   const C = P.showUncut ? [] : cutPolys(G);   // the uncut blank is shown whole, with the cut line drawn on it
@@ -2206,6 +2346,7 @@ function render(){
     measLabels.forEach(m => { const v = m.v.clone().project(camera); m.el.hidden = v.z > 1;
       m.el.style.left = ((v.x + 1)/2*w) + 'px'; m.el.style.top = ((1 - v.y)/2*h) + 'px'; });
   }
+  drawRulers();
 }
 
 /* ---------- main ---------- */
@@ -4234,7 +4375,7 @@ function setBoardType(type){
   const view = Object.fromEntries(VIEW_KEYS.map(k => [k, P[k]]));
   P = {...defaultsFor(type), ...(next || {}), ...view, boardType: type};
   undoStack.length = 0; redoStack.length = 0; committed = JSON.stringify(P); updateUndoButtons();
-  setCurrent(null); framedFor = null; pan3 && pan3.set(0, 0, 0);
+  setCurrent(null); framedFor = null; pan3 && pan3.set(0, 0, 0); clearRulers();
   syncControls(); update(); renderLib();
   note(type === 'fb' ? 'Fingerboard mode. Your skateboard is kept for when you switch back.'
                      : 'Skateboard mode. Your fingerboard is kept for when you switch back.');
