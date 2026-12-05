@@ -473,7 +473,6 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
   .tablet .layout.sheet-drag .sidecol{transition:none}
   .tablet .layout.sheet-peek .sidecol{overflow:hidden}
   .tablet .tp-handle{display:block}
-  .tablet .bl{display:none}
 }
 /* ⋯ menu */
 .more{display:flex;flex-direction:column;gap:8px;padding:8px 12px}
@@ -491,12 +490,12 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
     <p>skateboard design tool</p>
     <span class="unit-seg" role="group" aria-label="Board type" style="margin-left:auto" title="Switch between designing a skateboard deck and a fingerboard. Each keeps its own board."><button type="button" id="t-skate" aria-pressed="true">Skateboard</button><button type="button" id="t-fb" aria-pressed="false">Fingerboard</button><button type="button" id="topMold" class="top-pop" aria-expanded="false" title="Mold Specs: the pressing molds for this board">Mold</button></span>
     <span class="unit-seg" role="group" aria-label="Units" id="unitSeg"><button type="button" id="u-in" aria-pressed="true">inch</button><button type="button" id="u-mm" aria-pressed="false">mm</button></span>
-    <button type="button" id="undoBtn" class="reset" style="margin-left:0" title="Undo (Ctrl+Z)" disabled>↶<span class="bl"> Undo</span></button>
-    <button type="button" id="redoBtn" class="reset" style="margin-left:0" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled>↷<span class="bl"> Redo</span></button>
-    <button type="button" id="topLib" class="reset top-pop" style="margin-left:0" aria-expanded="false" title="Your saved boards">📚 Library</button>
-    <button type="button" id="topExp" class="reset top-pop" style="margin-left:0" aria-expanded="false" title="Export settings: name, date, units">⤓ Export</button>
+    <button type="button" id="undoBtn" class="reset" style="margin-left:0" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button type="button" id="redoBtn" class="reset" style="margin-left:0" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled>Redo</button>
+    <button type="button" id="topLib" class="reset top-pop" style="margin-left:0" aria-expanded="false" title="Your saved boards">Library</button>
+    <button type="button" id="topExp" class="reset top-pop" style="margin-left:0" aria-expanded="false" title="Export settings: name, date, units">Export</button>
     <button type="button" id="resetLayout" class="reset" style="margin-left:0">Reset view layout</button>
-    <a id="topManual" class="reset" style="margin-left:0" href="manual.html" target="_blank" title="How every setting works, with drawings">📖 Manual</a>
+    <a id="topManual" class="reset" style="margin-left:0" href="manual.html" target="_blank" title="How every setting works, with drawings">Manual</a>
     <button type="button" id="topMore" class="reset top-pop" style="margin-left:0" aria-expanded="false" title="More: load a board, layout" aria-label="More">⋯</button>
   </header>
 
