@@ -1472,7 +1472,7 @@ function init3D(){
     if (drawMode && e.button === 0 && !fingerOnly(e)) { startStroke3(e); return; }
     if (rulerOn && !drawMode && e.button === 0 && !e.shiftKey) {   // Ruler: a drag that starts on the board measures
       const a = rulerPick(e, null);
-      if (a) { rulerDrag = {id: e.pointerId, a: a.p, b: a.p.clone(), hover: a}; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} render(); return; }
+      if (a) { rulerDrag = {id: e.pointerId, a: a.p, sa: a.sy, b: a.p.clone(), sb: a.sy, hover: a}; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} render(); return; }
     }
     if (e.button === 1 || e.altKey) e.preventDefault();   // no auto-scroll on middle click, no Alt menu
     drag = {id: e.pointerId, x:e.clientX, y:e.clientY, pan: e.button === 1 || (e.button === 0 && e.shiftKey), free: {x: rot.x, y: rot.y}};
@@ -1489,7 +1489,7 @@ function init3D(){
       }
     }
     if (stroke && stroke.canvas) { if (stroke.id === e.pointerId) moveStroke(e); return; }
-    if (rulerDrag) { if (rulerDrag.id === e.pointerId) { const q = rulerPick(e, rulerDrag.a); if (q) { rulerDrag.b = q.p; rulerDrag.hover = q; } render(); } return; }
+    if (rulerDrag) { if (rulerDrag.id === e.pointerId) { const q = rulerPick(e, rulerDrag.a); if (q) { rulerDrag.b = q.p; rulerDrag.sb = q.sy; rulerDrag.hover = q; } render(); } return; }
     if (rulerOn && !drag && e.pointerType !== 'touch') { rulerHover = rulerPick(e, null); drawRulers(); }
     if (!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -1837,12 +1837,17 @@ function addMeasure3D(G){
   measLabels.forEach(m => { m.el = document.createElement('span'); m.el.className = 'meas-lbl'; m.el.textContent = m.text; wrap.appendChild(m.el); });
 }
 /* Ruler: with Measure on, the Ruler button lets you drag red measuring lines across the 3D view. A drag
-   that starts on the board (or on an edge or another line) draws a line and shows its straight-line
-   length; one that starts off the board still rotates the view. The ends snap to another line's ends,
-   then to the board's edges or anywhere along another line; hold Ctrl to place an end freely. The lines
-   stay (shown while Measure is on) until you double-click one. Points are kept in world space, in board
-   units, so the length reads in the current units. */
+   that starts on the board (or on an edge or another line) draws a line and shows its length; one that
+   starts off the board still rotates the view. The ends snap to another line's ends, then to the board's
+   edges or anywhere along another line; hold Ctrl to place an end freely. The lines stay (shown while
+   Measure is on) until you double-click one.
+   When both ends are on the board, the line lies on the board's surface like a tape measure: each end is
+   kept as a place on the board (s along the flat blank, y across), the line runs straight between them
+   on the unrolled board and follows the concave and the kicks, and its length is measured along that
+   path. Such a line stays on the board when its settings change. A line with an end off the board is a
+   straight line in space. Lengths are in board units, so they read in the current units. */
 let rulerOn = false, rulers = [], rulerDrag = null, rulerHover = null, edgeSegs = null;
+let rulerG = null, rulerLift = 0;   // the board shown in 3D (null when it isn't) and how far it is lifted
 const RULER_RED = '#ff3b3b';
 function toScreen(v){
   const p = v.clone().project(camera);
@@ -1864,6 +1869,37 @@ function boardEdges(){
   });
   return edgeSegs;
 }
+// The place on the board under a point in space: {s, y, side} when the point is on the board's top or
+// bottom (or its rail), else null. y is straight across; s is found by bisection along the board.
+function worldToSY(p){
+  const G = rulerG; if (!G) return null;
+  const x = p.x, h = p.y - rulerLift, y = p.z, X = s => G.surf(s, y).top[0];
+  let lo = -F.blankMargin - 3, hi = G.L + F.blankMargin + 3;
+  const xl = X(lo), xh = X(hi); if ((xl - x)*(xh - x) > 0) return null;
+  const up = xh > xl;
+  for (let i=0;i<44;i++){ const m = (lo + hi)/2; if ((X(m) < x) === up) lo = m; else hi = m; }
+  const s = (lo + hi)/2, q = G.surf(s, y);
+  const dt = Math.hypot(q.top[0] - x, q.top[1] - h), db = Math.hypot(q.bot[0] - x, q.bot[1] - h);
+  if (Math.min(dt, db) > F.thickness*0.75 + 0.02) return null;
+  return {s, y, side: db < dt*0.5 ? 'bot' : 'top'};
+}
+// The points a line is drawn through: on the board's surface when both ends are on it, else straight.
+function rulerPath(l){
+  const G = rulerG, A = l.sa, B = l.sb;
+  if (!G || !A || !B) return [l.a, l.b];
+  if (l._G === G && l._A === A && l._B === B && l._lift === rulerLift) return l._pts;
+  const side = A.side === 'bot' && B.side === 'bot' ? 'bot' : 'top';
+  const n = Math.max(2, Math.min(400, Math.ceil(Math.hypot(B.s - A.s, B.y - A.y)/0.05)));
+  const pts = [];
+  for (let i=0;i<=n;i++){
+    const t = i/n, q = G.surf(A.s + (B.s - A.s)*t, A.y + (B.y - A.y)*t)[side];
+    pts.push(new THREE.Vector3(q[0], q[1] + rulerLift, q[2]));
+  }
+  l.a = pts[0]; l.b = pts[n];   // the ends stay on the board when it changes
+  l._G = G; l._A = A; l._B = B; l._lift = rulerLift; l._pts = pts;
+  return pts;
+}
+const pathLen = pts => pts.reduce((sum, q, i) => i ? sum + q.distanceTo(pts[i - 1]) : 0, 0);
 // Nearest point to (mx, my) on a segment as drawn on screen: its 3D point, screen distance and depth.
 function nearOnSeg(a, b, mx, my){
   const A = toScreen(a), B = toScreen(b);
@@ -1874,35 +1910,41 @@ function nearOnSeg(a, b, mx, my){
   const p = a.clone().lerp(b, t);
   return {p, d, cam: p.distanceTo(camera.position)};
 }
-// Where a ruler end goes for this pointer position: {p, snap}, or null when nothing is under the pointer.
+function nearOnPath(pts, mx, my){
+  let best = null;
+  for (let i=1;i<pts.length;i++){ const c = nearOnSeg(pts[i - 1], pts[i], mx, my); if (c && (!best || c.d < best.d)) best = c; }
+  return best;
+}
+// Where a ruler end goes for this pointer position: {p, sy, snap}, or null when nothing is under it.
 function rulerPick(e, from){
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const on = (p, snap) => ({p, sy: worldToSY(p), snap});
   if (!e.ctrlKey) {
     let best = null;   // 1. another line's end
-    rulers.forEach(l => [l.a, l.b].forEach(q => {
+    rulers.forEach(l => { rulerPath(l); [l.a, l.b].forEach(q => {
       const s = toScreen(q); if (s.z > 1) return;
       const d = Math.hypot(s.x - mx, s.y - my);
       if (d < 10 && (!best || d < best.d)) best = {p: q.clone(), d};
-    }));
-    if (best) return {p: best.p, snap: 'end'};
+    }); });
+    if (best) return on(best.p, 'end');
     // 2. a board edge, or anywhere along another line. Of those close enough, the one nearest the
     //    camera wins, so the edge you see beats the one behind it.
     let near = null;
-    const consider = (a, b, kind) => { const c = nearOnSeg(a, b, mx, my); if (c && c.d < 8 && (!near || c.cam < near.cam - 1e-6)) near = {...c, snap: kind}; };
-    boardEdges().forEach(([a, b]) => consider(a, b, 'edge'));
-    rulers.forEach(l => consider(l.a, l.b, 'line'));
-    if (near) return {p: near.p, snap: near.snap};
+    const take = (c, kind) => { if (c && c.d < 8 && (!near || c.cam < near.cam - 1e-6)) near = {...c, snap: kind}; };
+    boardEdges().forEach(([a, b]) => take(nearOnSeg(a, b, mx, my), 'edge'));
+    rulers.forEach(l => take(nearOnPath(rulerPath(l), mx, my), 'line'));
+    if (near) return on(near.p, near.snap);
   }
   // 3. the surface under the pointer
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(mx/canvas.clientWidth*2 - 1, 1 - my/canvas.clientHeight*2), camera);
   const hit = ray.intersectObjects(group.children.filter(o => o.isMesh), false)[0];
-  if (hit) return {p: hit.point.clone(), snap: null};
+  if (hit) return on(hit.point.clone(), null);
   // 4. off the board while dragging: on the plane through the start point, facing the camera
   if (from) {
     const n = new THREE.Vector3(); camera.getWorldDirection(n);
     const q = new THREE.Vector3();
-    if (ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, from), q)) return {p: q, snap: null};
+    if (ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, from), q)) return {p: q, sy: null, snap: null};
   }
   return null;
 }
@@ -1910,7 +1952,7 @@ function rulerAt(e){   // the index of the line under the pointer, or -1
   if (!measureOn || !rulers.length) return -1;
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   let best = -1, bd = 7;
-  rulers.forEach((l, i) => { const c = nearOnSeg(l.a, l.b, mx, my); if (c && c.d < bd) { bd = c.d; best = i; } });
+  rulers.forEach((l, i) => { const c = nearOnPath(rulerPath(l), mx, my); if (c && c.d < bd) { bd = c.d; best = i; } });
   return best;
 }
 function removeRulerAt(e){
@@ -1926,7 +1968,7 @@ function setRuler(on){
   const m = canvas.parentElement.querySelector('.hint3d .m');
   if (m) {
     if (!m.dataset.orig) m.dataset.orig = m.textContent;
-    m.textContent = rulerOn ? 'Ruler: drag along the board to measure · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate' : m.dataset.orig;
+    m.textContent = rulerOn ? 'Ruler: drag along the board to measure over its surface · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate' : m.dataset.orig;
   }
 }
 function clearRulers(){ rulers.forEach(l => l.el && l.el.remove()); rulers = []; rulerDrag = null; }
@@ -1936,13 +1978,14 @@ function drawRulers(){
   let s = '';
   all.forEach(l => {
     if (!l.el) { l.el = document.createElement('span'); l.el.className = 'ruler-lbl'; wrap.appendChild(l.el); }
-    const A = toScreen(l.a), B = toScreen(l.b), off = !show || A.z > 1 || B.z > 1;
+    const pts = rulerPath(l), P2 = pts.map(toScreen), off = !show || P2.some(q => q.z > 1);
     l.el.hidden = off;
     if (off) return;
-    s += `<line x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}" stroke="${RULER_RED}" stroke-width="2" stroke-linecap="round"/>`;
-    [A, B].forEach(q => { s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3" fill="${RULER_RED}" stroke="#2a0a0a" stroke-width="1"/>`; });
-    l.el.textContent = fmt(l.a.distanceTo(l.b), 2);
-    l.el.style.left = ((A.x + B.x)/2) + 'px'; l.el.style.top = ((A.y + B.y)/2) + 'px';
+    s += `<polyline points="${P2.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ')}" fill="none" stroke="${RULER_RED}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    [P2[0], P2[P2.length - 1]].forEach(q => { s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3" fill="${RULER_RED}" stroke="#2a0a0a" stroke-width="1"/>`; });
+    l.el.textContent = fmt(pathLen(pts), 2);
+    const mid = P2[Math.floor(P2.length/2)], mid2 = P2[Math.ceil(P2.length/2) - (P2.length % 2 ? 0 : 1)] || mid;
+    l.el.style.left = ((mid.x + mid2.x)/2) + 'px'; l.el.style.top = ((mid.y + mid2.y)/2) + 'px';
   });
   // the point the next end would snap to: a square on a line's end, a ring on an edge or along a line
   const h = rulerDrag ? rulerDrag.hover : rulerHover;
@@ -2066,6 +2109,7 @@ function build3D(G, G2){
   // Anchor points for the NOSE / TAIL labels, just past each tip.
   const pn = G.prof(G.L + 1.4), pt = G.prof(-1.4);
   ends = {N: new THREE.Vector3(pn.x, pn.z + 0.4 + lift, 0), T: new THREE.Vector3(pt.x, pt.z + 0.4 + lift, 0)};
+  if (!noMeasure) { rulerG = boardOn ? G : null; rulerLift = lift; }   // measuring lines lie on this board
   $('note3d').textContent = P.showContours ? `Height lines every ${CONTOUR_STEP[P.contourRes]}"` : '';
   // Measurements first, so their labels are placed by this render (not left in the corner).
   if (measureOn && !noMeasure && boardOn && !templ) addMeasure3D(G);
