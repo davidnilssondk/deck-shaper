@@ -358,13 +358,13 @@ body:not(.fb-mode) .fb-only{display:none}
   padding:3px 8px;cursor:pointer;touch-action:manipulation}
 .viewbtns button:hover{background:#4a4a4a;color:#fff}
 /* ViewCube: turns with the camera; click a face, edge or corner to snap to that view, drag to rotate */
-.vcube{position:absolute;top:16px;right:24px;width:108px;height:108px;perspective:420px;z-index:2;touch-action:none;cursor:pointer;transform:scale(.8);transform-origin:top right}
-.vc-cube{position:absolute;left:21px;top:21px;width:66px;height:66px;transform-style:preserve-3d}
-.vc-face{position:absolute;inset:0;display:grid;grid-template-columns:14px 1fr 14px;grid-template-rows:14px 1fr 14px;
+.vcube{position:absolute;top:16px;right:24px;width:86px;height:86px;perspective:336px;z-index:2;touch-action:none;cursor:pointer}
+.vc-cube{position:absolute;left:17px;top:17px;width:52px;height:52px;transform-style:preserve-3d}
+.vc-face{position:absolute;inset:0;display:grid;grid-template-columns:11px 1fr 11px;grid-template-rows:11px 1fr 11px;
   background:#d9dee3;border:1px solid #6f7881;box-sizing:border-box;backface-visibility:hidden;
   outline:1px solid transparent;will-change:transform}   /* the transparent outline makes the browser smooth (anti-alias) the turned edges */
 /* each face's shade is set in updateViewCube() from how much it faces a light above and left of the viewer */
-.vc-face span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 9.5px var(--f-body);
+.vc-face span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 7.6px var(--f-body);
   letter-spacing:.04em;color:#3b434b;pointer-events:none;text-align:center}
 .vc-face i{display:block}
 /* the hovered face, edge or corner lights up on every face it touches, so a corner reads as a small cube */
@@ -1532,7 +1532,7 @@ function init3D(){
   const cubeEl = $('vcCube');
   VC.forEach(f => {
     const face = document.createElement('div'); face.className = 'vc-face'; face.dataset.f = f.lbl;
-    face.style.transform = `${f.css} translateZ(33px)`;
+    face.style.transform = `${f.css} translateZ(26px)`;
     for (let j=-1;j<=1;j++) for (let i=-1;i<=1;i++){
       const c = document.createElement('i');
       c.dataset.d = [0, 1, 2].map(k => f.n[k] + f.u[k]*i + f.v[k]*j).join(',');
