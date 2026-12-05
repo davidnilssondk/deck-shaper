@@ -353,12 +353,12 @@ body:not(.fb-mode) .fb-only{display:none}
   border-right:2px solid #6b6b6b;border-bottom:2px solid #6b6b6b}
 .dock-corner:hover,.dock-corner.on{background:rgba(74,123,193,.45)}
 /* Snap-view buttons over the 3D view (tap or click: the camera glides to that view). */
-.viewbtns{position:absolute;top:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:calc(100% - 16px)}
+.viewbtns{position:absolute;top:8px;left:8px;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px;max-width:calc(100% - 160px);z-index:3}
 .viewbtns button{font:500 11px var(--f-body);color:#ddd;background:rgba(40,40,40,.82);border:1px solid #4a4a4a;border-radius:4px;
   padding:3px 8px;cursor:pointer;touch-action:manipulation}
 .viewbtns button:hover{background:#4a4a4a;color:#fff}
 /* ViewCube: turns with the camera; click a face, edge or corner to snap to that view, drag to rotate */
-.vcube{position:absolute;top:34px;right:24px;width:108px;height:108px;perspective:420px;z-index:2;touch-action:none;cursor:pointer}
+.vcube{position:absolute;top:16px;right:24px;width:108px;height:108px;perspective:420px;z-index:2;touch-action:none;cursor:pointer}
 .vc-cube{position:absolute;left:21px;top:21px;width:66px;height:66px;transform-style:preserve-3d}
 .vc-face{position:absolute;inset:0;display:grid;grid-template-columns:14px 1fr 14px;grid-template-rows:14px 1fr 14px;
   background:#d9dee3;border:1px solid #6f7881;box-sizing:border-box;backface-visibility:hidden;
