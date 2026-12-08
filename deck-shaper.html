@@ -254,6 +254,7 @@ body.scrubbing, body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .lib-btn.primary:hover{background:#5683c4}
 .lib-btn.danger{background:#7a2e2e;color:#fff}
 .lib-note{margin:0;font-size:11px;color:var(--muted);min-height:1em}
+.lib-disk{font-size:11px;color:var(--muted);align-self:center}
 .lib-list-h{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 .lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .lib-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:#2a2a2a;border:1px solid transparent;border-radius:4px;padding:6px 8px}
@@ -645,7 +646,10 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
         <ul class="lib-list" id="libList"></ul>
         <div class="lib-actions lib-io">
           <button type="button" class="lib-btn" id="libExport">Export all…</button>
-          <input type="file" id="libImport" accept=".shapegoat,.json,.txt,application/json,text/plain,application/octet-stream" multiple hidden>
+          <button type="button" class="lib-btn" id="libDisk" hidden>💾 Keep in a folder…</button>
+          <span class="lib-disk" id="libDiskInfo" hidden></span>
+          <button type="button" class="lib-btn" id="libDiskOff" title="Stop keeping the Library in the folder (the files stay there)" hidden>Stop</button>
+          <input type="file" id="libImport" accept=".shapegoat,.shapegoat-board,.json,.txt,application/json,text/plain,application/octet-stream" multiple hidden>
         </div>
       </div>
     </aside>
@@ -728,7 +732,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-08';
-  const SPLASH_NEW = 'New: Notched Ends for nose and tail, and five boards shared by riders in the Library’s Base shapes.';
+  const SPLASH_NEW = 'New: keep your Library in a folder on your computer (Chrome and Edge), Notched Ends, and five rider boards in Base shapes.';
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
@@ -3144,8 +3148,13 @@ let renamingBoard = null, boardDraft = null;   // the saved board whose name is 
 // Starting on the standard board means no library board is open yet.
 try { localStorage.removeItem('deckshaper-current'); } catch (e) {}
 const saveCur = () => { try { localStorage.setItem('deckshaper-current', JSON.stringify(cur)); } catch (e) {} };
+// Library folder on this computer (see "Library kept in a folder" further down)
+const DISK_OK = typeof window.showDirectoryPicker === 'function';
+const DISK_EXT = '.shapegoat-board', DISK_FOLD = 'folders.shapegoat-folders', DISK_GONE = 'deckshaper-disk-deleted';
+let diskDir = null, diskState = 'off', diskTimer = null, diskBusy = false;   // diskState: off | need (asks permission) | on
+const diskWritten = new Map();   // file name -> text last read or written, so unchanged boards aren't rewritten
 const readLocal = () => { try { const a = JSON.parse(localStorage.getItem(LIB_LOCAL) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-const writeLocal = items => { try { localStorage.setItem(LIB_LOCAL, JSON.stringify(items)); return true; } catch (e) { return false; } };
+const writeLocal = items => { try { localStorage.setItem(LIB_LOCAL, JSON.stringify(items)); diskDirty(); return true; } catch (e) { return false; } };
 function note(msg){ $('libNote').textContent = msg || ''; }
 function boardLength(d){
   d = {...DEFAULT, ...d};
@@ -3169,7 +3178,7 @@ let closedFolders = new Set();
 try { closedFolders = new Set(JSON.parse(localStorage.getItem('deckshaper-folders-closed') || '[]')); } catch (e) {}
 const saveClosed = () => { try { localStorage.setItem('deckshaper-folders-closed', JSON.stringify([...closedFolders])); } catch (e) {} };
 const readFolders = () => { try { const a = JSON.parse(localStorage.getItem(FOLD_LOCAL) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-const writeFolders = f => { try { localStorage.setItem(FOLD_LOCAL, JSON.stringify(f)); return true; } catch (e) { return false; } };
+const writeFolders = f => { try { localStorage.setItem(FOLD_LOCAL, JSON.stringify(f)); diskDirty(); return true; } catch (e) { return false; } };
 const folderById = id => id && libFolders.find(f => f.id === id);
 async function putFolder(f){
   libFolders = libFolders.filter(x => x.id !== f.id).concat(f);   // show it right away
@@ -3181,7 +3190,7 @@ async function putFolder(f){
 async function removeFolder(id){
   libFolders = libFolders.filter(x => x.id !== id);
   if (libMode === 'cloud') { try { await foldColl.doc(id).delete(); } catch (e) { note('Could not delete the folder from your account.'); } return; }
-  writeFolders(libFolders);
+  diskGone(id); writeFolders(libFolders);
 }
 async function newFolder(){
   let n = 1, name = 'New folder';
@@ -3495,7 +3504,7 @@ function renderLib(){
   setTimeout(redrawOldPictures, 0);
   renderStarters(list);
   const items = libItems.slice().sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
-  $('libCount').textContent = `Saved boards (${items.length})` + (libMode === 'cloud' ? ' · in your account' : ' · in this browser');
+  $('libCount').textContent = `Saved boards (${items.length})` + (libMode === 'cloud' ? ' · in your account' : diskState === 'on' ? ` · in this browser and the folder “${diskDir.name}”` : ' · in this browser');
   renderFolderPick();
   if (!items.length && !libFolders.length) {
     const li = document.createElement('li'); li.className = 'lib-empty';
@@ -3535,7 +3544,7 @@ async function putItem(item){
 }
 async function removeItem(id){
   if (libMode === 'cloud') { try { await libColl.doc(id).delete(); return; } catch (e) { note('Could not delete from your account.'); return; } }
-  libItems = readLocal().filter(x => x.id !== id); writeLocal(libItems); renderLib();
+  diskGone(id); libItems = readLocal().filter(x => x.id !== id); writeLocal(libItems); renderLib();
 }
 function setCurrent(item){ cur = item ? {id: item.id, name: item.name} : null; saveCur(); $('libName').value = item ? item.name : ''; }
 /* A 3D picture of the board for the Library: the board alone (no molds, grid or compared board), seen from
@@ -4469,6 +4478,7 @@ async function loadFiles(files){
       if (libMode === 'cloud') libItems = libItems.filter(x => x.id !== r.item.id).concat(r.item);
       await putItem(r.item); sk.push(r.item.name); opened = r.item; r.left.forEach(x => left.add(x));
     } else if (Array.isArray(obj) || (obj && Array.isArray(obj.boards))) lib += await importDeckShaper(obj);
+    else if (obj && obj.id && obj.design && typeof obj.design === 'object') lib += await importDeckShaper([obj]);   // one board file from a Library folder
     else bad.push(file.name);
   }
   doUpdate(); renderLib();
@@ -4488,6 +4498,7 @@ $('libLoad').addEventListener('click', () => $('libImport').click());
 
 async function initLibrary(){
   libItems = readLocal(); libFolders = readFolders(); $('libName').value = cur ? cur.name : '';
+  diskInit();
   if (undoStack.length) note('Started on the standard board. Ctrl+Z brings back the board you had last time.');
   { const it = cur && libItems.find(x => x.id === cur.id); renderFolderPick(); if (it && folderById(it.folder)) $('libFolder').value = it.folder; }
   renderLib();
@@ -4521,10 +4532,130 @@ async function initLibrary(){
       if (local.length) Promise.all(local.map(x => libColl.doc(x.id).set(x))).then(() => { writeLocal([]); note(`Moved ${local.length} board${local.length === 1 ? '' : 's'} saved in this browser into your account.`); }).catch(() => {});
     }
   }, err => {
-    clearTimeout(wait); libMode = 'local'; libItems = readLocal(); libFolders = readFolders(); renderLib();
+    clearTimeout(wait); libMode = 'local'; libItems = readLocal(); libFolders = readFolders(); renderLib(); renderDisk();
     note('Could not reach your account, so boards are saved in this browser for now.');
   });
 }
+
+/* ---------- Library kept in a folder on this computer ----------
+   In Chrome and Edge on a computer, the Library can also be kept as files in a folder the visitor picks:
+   one ".shapegoat-board" file per board and "folders.shapegoat-folders" for the folder list. The browser
+   copy stays the working copy; every change is written to the folder as well, and when the page opens the
+   boards in the folder are read back in, so clearing the browser loses nothing. Nothing leaves the computer.
+   The chosen folder is remembered in the browser (IndexedDB); the browser may ask again for permission. */
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open('shapegoat', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
+});
+const diskSaveHandle = h => idb('readwrite', st => h ? st.put(h, 'libDir') : st.delete('libDir')).catch(() => {});
+const readGone = () => { try { return new Set(JSON.parse(localStorage.getItem(DISK_GONE) || '[]')); } catch (e) { return new Set(); } };
+const writeGone = g => { try { localStorage.setItem(DISK_GONE, JSON.stringify([...g])); } catch (e) {} };
+// Boards and folders deleted here: their files are removed from the folder at the next write, and they
+// aren't brought back from the folder meanwhile.
+function diskGone(id){ if (!DISK_OK || libMode === 'cloud') return; const g = readGone(); g.add(id); writeGone(g); }
+const diskFile = it => (String(it.name || 'Board').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Board') + ' [' + it.id + ']' + DISK_EXT;
+const diskId = name => { const m = /\[([^\]]+)\]\.shapegoat-board$/.exec(name); return m ? m[1] : null; };
+function diskDirty(){ if (diskState !== 'on' || libMode === 'cloud') return; clearTimeout(diskTimer); diskTimer = setTimeout(diskWrite, 400); }
+async function diskPutFile(name, text){
+  const fh = await diskDir.getFileHandle(name, {create: true}), w = await fh.createWritable();
+  await w.write(text); await w.close(); diskWritten.set(name, text);
+}
+async function diskWrite(){
+  if (diskState !== 'on' || !diskDir || libMode === 'cloud') return;
+  if (diskBusy) { diskDirty(); return; }
+  diskBusy = true;
+  try {
+    const items = readLocal(), want = new Map(items.map(it => [diskFile(it), it])), ids = new Set(items.map(x => x.id)), gone = readGone();
+    // Old files of renamed boards, and files of deleted boards. Files the page doesn't know are left alone.
+    for await (const [name, h] of diskDir.entries()) {
+      if (h.kind !== 'file' || !name.endsWith(DISK_EXT) || want.has(name)) continue;
+      const id = diskId(name);
+      if (id && (gone.has(id) || ids.has(id))) { await diskDir.removeEntry(name).catch(() => {}); diskWritten.delete(name); }
+    }
+    for (const [name, it] of want) { const t = JSON.stringify(it); if (diskWritten.get(name) !== t) await diskPutFile(name, t); }
+    const ft = JSON.stringify(readFolders()); if (diskWritten.get(DISK_FOLD) !== ft) await diskPutFile(DISK_FOLD, ft);
+    writeGone(new Set());
+  } catch (e) { diskLost(e); }
+  diskBusy = false;
+}
+// Read the folder and add what's there to the Library (the newer copy of a board wins).
+async function diskLoad(){
+  const boards = []; let folders = [];
+  for await (const [name, h] of diskDir.entries()) {
+    if (h.kind !== 'file' || (!name.endsWith(DISK_EXT) && name !== DISK_FOLD)) continue;
+    try {
+      const t = await (await h.getFile()).text(), v = JSON.parse(t);
+      if (name === DISK_FOLD) { if (Array.isArray(v)) folders = v; }
+      else if (v && v.id && v.design) boards.push(v);
+      diskWritten.set(name, t);
+    } catch (e) {}
+  }
+  const gone = readGone(), byId = new Map(readLocal().map(x => [x.id, x])), fById = new Map(readFolders().map(f => [f.id, f]));
+  let added = 0;
+  for (const it of boards) {
+    if (gone.has(it.id)) continue;
+    const have = byId.get(it.id);
+    if (!have) added++;
+    if (!have || String(it.savedAt) > String(have.savedAt)) byId.set(it.id, it);
+  }
+  for (const f of folders) if (f && f.id && !gone.has(f.id) && !fById.has(f.id)) fById.set(f.id, f);
+  libItems = [...byId.values()]; libFolders = [...fById.values()];
+  writeLocal(libItems); writeFolders(libFolders);
+  renderLib();
+  return added;
+}
+function diskLost(e){
+  if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) diskState = 'need';
+  else if (e && e.name === 'NotFoundError') { diskState = 'off'; diskDir = null; diskSaveHandle(null); }
+  note(diskState === 'need' ? 'Lost permission to the Library folder. Press Reconnect to keep saving there.'
+    : diskState === 'off' ? 'The Library folder is gone, so boards are kept in this browser only.' : 'Could not write to the Library folder.');
+  renderDisk(); renderLib();
+}
+async function diskInit(){
+  if (!DISK_OK) { renderDisk(); return; }
+  const h = await idb('readonly', st => st.get('libDir')).catch(() => null);
+  if (!h) { renderDisk(); return; }
+  diskDir = h;
+  let p = 'prompt'; try { p = await h.queryPermission({mode: 'readwrite'}); } catch (e) {}
+  if (p === 'granted') { diskState = 'on'; try { await diskLoad(); await diskWrite(); } catch (e) { diskLost(e); } }
+  else diskState = 'need';
+  renderDisk(); renderLib();
+}
+async function diskConnect(){
+  if (diskState === 'need' && diskDir) {
+    let p = 'denied'; try { p = await diskDir.requestPermission({mode: 'readwrite'}); } catch (e) {}
+    if (p !== 'granted') { note('No permission for that folder, so boards are kept in this browser for now.'); return; }
+  } else {
+    try { diskDir = await window.showDirectoryPicker({id: 'shapegoat-library', mode: 'readwrite'}); }
+    catch (e) { if (e && e.name !== 'AbortError') note('This browser could not open a folder. Your boards stay in this browser.'); return; }
+    await diskSaveHandle(diskDir);
+  }
+  diskState = 'on'; diskWritten.clear();
+  try {
+    const n = await diskLoad(); await diskWrite();
+    note(`Your Library is now kept in the folder “${diskDir.name}” as well as in this browser.` + (n ? ` Found ${n} board${n === 1 ? '' : 's'} there.` : ''));
+  } catch (e) { diskLost(e); }
+  renderDisk(); renderLib();
+}
+function diskStop(){
+  diskState = 'off'; diskDir = null; diskSaveHandle(null); clearTimeout(diskTimer);
+  note('The Library is no longer kept in a folder. Your boards stay in this browser, and the files stay in the folder.');
+  renderDisk(); renderLib();
+}
+function renderDisk(){
+  const go = $('libDisk'), off = $('libDiskOff'), info = $('libDiskInfo');
+  const show = DISK_OK && libMode !== 'cloud';
+  go.hidden = !show || diskState === 'on'; off.hidden = !show || diskState === 'off'; info.hidden = !show || diskState === 'off';
+  if (!show) return;
+  go.textContent = diskState === 'need' ? `💾 Reconnect “${diskDir.name}”` : '💾 Keep in a folder…';
+  go.title = diskState === 'need' ? 'Allow shapeGOAT to keep saving your Library in this folder'
+    : 'Keep your Library as files in a folder on this computer too, so clearing the browser loses nothing (Chrome and Edge)';
+  info.textContent = diskState === 'on' ? `Kept in the folder “${diskDir.name}”` : 'The folder needs permission again';
+}
+$('libDisk').addEventListener('click', diskConnect);
+$('libDiskOff').addEventListener('click', diskStop);
 
 /* Drag-to-change number fields: hold the left button on a value and move left/right to turn it down/up
    (one step per few pixels; Shift = fine, Ctrl = coarse). A click without moving edits the value as text. */
