@@ -685,6 +685,56 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
   </div>
 </div>
 
+<!-- Welcome card: shown on a visitor's first visit, then again only when SPLASH_UPDATED is newer than
+     the date this browser last saw. Change SPLASH_UPDATED and SPLASH_NEW below with each published update. -->
+<style>
+.splash{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
+.splash[hidden]{display:none}
+.splash-card{width:340px;max-width:100%;background:#2b2b2b;border:1px solid #3a3a3a;border-radius:10px;padding:26px 28px 20px;text-align:center;color:#e6e6e6;box-shadow:0 16px 48px rgba(0,0,0,.5);font-family:var(--f-body)}
+.splash-hi{margin:0;font-size:13px;color:#a8a8a8;letter-spacing:.02em}
+.splash-name{margin:2px 0 0;font-size:34px;font-weight:600;line-height:1.2;color:#fff}
+.splash-name span{color:#f3dfb8}
+.splash-tag{margin:2px 0 18px;font-size:13px;color:#a8a8a8}
+.splash-info{border-top:1px solid #3a3a3a;padding-top:14px;text-align:left;font-size:13px;line-height:1.6;color:#a8a8a8}
+.splash-info p{margin:0 0 8px}.splash-info p:last-child{margin:0}
+.splash-info b{color:#e6e6e6;font-weight:500}
+.splash-go{margin-top:18px;width:100%;background:#3d7fd6;border:0;color:#fff;height:36px;border-radius:6px;font:500 14px var(--f-body);cursor:pointer}
+.splash-go:hover{background:#4a8ae0}
+.splash-foot{margin:10px 0 0;font-size:11px;color:#8a8a8a}
+.splash-foot a{color:inherit}
+</style>
+<div class="splash" id="splash" hidden role="dialog" aria-modal="true" aria-labelledby="splashName">
+  <div class="splash-card">
+    <p class="splash-hi">Welcome to</p>
+    <p class="splash-name" id="splashName">shape<span>GOAT</span></p>
+    <p class="splash-tag">skateboard design tool</p>
+    <div class="splash-info">
+      <p>Last updated <b id="splashDate"></b></p>
+      <p id="splashNew"></p>
+    </div>
+    <button type="button" class="splash-go" id="splashGo">Start shaping</button>
+    <p class="splash-foot">Free · runs in your browser · <a href="mailto:contact@shapegoat.eu">contact@shapegoat.eu</a></p>
+  </div>
+</div>
+<script>
+(() => {
+  const SPLASH_UPDATED = '2026-12-08';
+  const SPLASH_NEW = 'New: a straight ruler in the 3D view, and rulers that snap to the nose, tail and truck holes.';
+  const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
+  let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
+  if (seen && seen >= SPLASH_UPDATED) return;
+  const [y, m, d] = SPLASH_UPDATED.split('-').map(Number);
+  document.getElementById('splashDate').textContent = d + ' ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1] + ' ' + y;
+  const nw = document.getElementById('splashNew'); if (SPLASH_NEW) nw.textContent = SPLASH_NEW; else nw.remove();
+  const close = () => { el.hidden = true; try { localStorage.setItem(KEY, SPLASH_UPDATED); } catch (e) {} document.removeEventListener('keydown', key, true); };
+  const key = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); } };
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  document.getElementById('splashGo').addEventListener('click', close);
+  document.addEventListener('keydown', key, true);
+  el.hidden = false;
+  document.getElementById('splashGo').focus({preventScroll: true});
+})();
+</script>
 <script>/* three.js r128, carried in the page (MIT license, notice below) */
 /**
  * @license
