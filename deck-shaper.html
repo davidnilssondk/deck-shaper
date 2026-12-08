@@ -498,7 +498,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
   <header>
     <h1>shapeGOAT</h1>
     <p>skateboard design tool</p>
-    <span class="unit-seg" role="group" aria-label="Board type" style="margin-left:auto" title="Switch between designing a skateboard deck and a fingerboard. Each keeps its own board."><button type="button" id="t-skate" aria-pressed="true">Skateboard</button><button type="button" id="t-fb" aria-pressed="false">Fingerboard</button><button type="button" id="topMold" class="top-pop" aria-expanded="false" title="Mold Specs: the pressing molds for this board">Mold</button></span>
+    <span class="unit-seg" role="group" aria-label="Board type" style="margin-left:auto" title="Switch between designing a skateboard deck and a fingerboard. Each keeps its own board."><button type="button" id="t-skate" aria-pressed="true">Skateboard</button><button type="button" id="t-fb" aria-pressed="false">Fingerboard</button><button type="button" id="topMold" class="top-pop" aria-expanded="false" title="Mold Specs: the pressing molds for this board">Mold</button><button type="button" id="topTpl" class="top-pop" aria-expanded="false" title="Router Template: the flat plate for routing the board's outline">Router Template</button></span>
     <span class="unit-seg" role="group" aria-label="Units" id="unitSeg"><button type="button" id="u-in" aria-pressed="true">inch</button><button type="button" id="u-mm" aria-pressed="false">mm</button></span>
     <button type="button" id="undoBtn" class="reset" style="margin-left:0" title="Undo (Ctrl+Z)" disabled>Undo</button>
     <button type="button" id="redoBtn" class="reset" style="margin-left:0" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled>Redo</button>
@@ -590,6 +590,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       <ul class="cut-list" id="cutList"></ul>
       <datalist id="boardKinds"></datalist>
 
+    </aside>
+
+    <aside aria-label="Router template options" id="panel-template">
       <h2>Router Template</h2>
       <div class="opt"><label for="showTemplate">Show Router Template<small>The finished board seen from straight above, as a flat plate with the same length and width</small></label><input type="checkbox" id="showTemplate"></div>
       <div class="opt"><label for="templateThk">Template Thickness, in<small>How thick the plate is</small></label><input type="number" id="templateThk" min="0.05" max="2" step="0.0625"></div>
@@ -2584,7 +2587,7 @@ const saveLayout = () => { try { localStorage.setItem('deckshaper-layout2', JSON
    - Drag a tab out of a dock with several tabs to tear it off into its own dock.
    - Click a tab to switch; – folds the dock; resize from the bottom-right corner.
    The arrangement is remembered. On narrow screens panels stack normally. */
-const TITLES = {'panel-design': 'Design Your Board', 'panel-mold': 'Mold Specs', 'panel-library': 'Library', 'panel-export': 'Export',
+const TITLES = {'panel-design': 'Design Your Board', 'panel-mold': 'Mold Specs', 'panel-template': 'Router Template', 'panel-library': 'Library', 'panel-export': 'Export',
   'sheet-plan': 'Outline', 'sheet-side': 'Side profile', 'sheet-3d': '3D preview'};
 const SNAP = 14;
 let D = [];   // live docks: {el, tabs, body, panels:[ids], active, folded}
@@ -4322,7 +4325,7 @@ setInterval(showExpName, 1000);
 /* ---------- top-bar drop-downs ----------
    📚 Library and ⤓ Export open their panels under the button. Click the button again, click anywhere
    else or press Esc to close. */
-const POPS = {mold: {btn: $('topMold'), panel: $('panel-mold')}, lib: {btn: $('topLib'), panel: $('panel-library')}, exp: {btn: $('topExp'), panel: $('panel-export')},
+const POPS = {mold: {btn: $('topMold'), panel: $('panel-mold')}, tpl: {btn: $('topTpl'), panel: $('panel-template')}, lib: {btn: $('topLib'), panel: $('panel-library')}, exp: {btn: $('topExp'), panel: $('panel-export')},
   more: {btn: $('topMore'), panel: $('panel-more')}};
 $('layoutSeg').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) setLayoutPref(b.dataset.l); });
 showLayoutPref();
