@@ -679,7 +679,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       </section>
       <section class="sheet" id="sheet-3d">
         <div class="sheet-h" title="Drag to move this view"><h3><span class="grip" aria-hidden="true">⋮⋮</span>3D preview</h3><span class="note" id="note3d"></span></div>
-        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the middle of the nose and tail, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button><button type="button" data-v="straight" aria-pressed="false" hidden title="Straight ruler: drag between two points to measure the straight distance through the air, above the board. The ends snap to the middle of the nose and tail, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Straight</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
+        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button><button type="button" data-v="straight" aria-pressed="false" hidden title="Straight ruler: drag between two points to measure the straight distance through the air, above the board. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Straight</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
       </section>
     </div>
   </div>
@@ -1950,15 +1950,20 @@ function rulerPick(e, from){
     rulers.forEach(l => { rulerPath(l); [l.a, l.b].forEach(q => {
       const s = toScreen(q); if (s.z > 1) return;
       const d = Math.hypot(s.x - mx, s.y - my);
-      if (d < 10 && (!best || d < best.d)) best = {p: q.clone(), d};
+      if (d < 10 && (!best || d < best.d)) best = {p: q.clone(), d, line: true};
     }); });
-    // 1b. the middle of the nose and of the tail (the tips, on the centre line), with a wider pull
-    if (rulerG) [0, rulerG.L].forEach(s => {
-      const t = rulerG.surf(s, 0).top, q = new THREE.Vector3(t[0], t[1] + rulerLift, t[2]), p = toScreen(q);
+    // 1b. the middle of the nose and of the tail (the tips, on the centre line), with a wider pull,
+    //     and the middle of each truck hole (on the top surface) when the holes are shown
+    const pull = (s, y, r) => {
+      const t = rulerG.surf(s, y).top, q = new THREE.Vector3(t[0], t[1] + rulerLift, t[2]), p = toScreen(q);
       if (p.z > 1) return;
       const d = Math.hypot(p.x - mx, p.y - my);
-      if (d < 18 && (!best || d < best.d - 6)) best = {p: q, d};
-    });
+      if (d < r && (!best || d < best.d - (best.line ? 6 : 0))) best = {p: q, d};
+    };
+    if (rulerG) {
+      [0, rulerG.L].forEach(s => pull(s, 0, 18));
+      if (rulerG.P.showHoles) rulerG.holes.forEach(h => pull(h.s, h.y, 12));
+    }
     if (best) return on(best.p, 'end');
     // 2. a board edge, or anywhere along another line. Of those close enough, the one nearest the
     //    camera wins, so the edge you see beats the one behind it.
