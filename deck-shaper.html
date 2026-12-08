@@ -374,11 +374,12 @@ body:not(.fb-mode) .fb-only{display:none}
 .viewbtns button[data-v=grid][aria-pressed=false]{color:#8a8a8a;text-decoration:line-through}
 .viewbtns button[data-v=measure][aria-pressed=true]{background:var(--select);border-color:var(--select);color:#fff}
 .vb-col{display:flex;flex-direction:column;gap:3px}
-.viewbtns button[data-v=ruler][aria-pressed=true]{background:#d23a3a;border-color:#d23a3a;color:#fff}
+.viewbtns button[data-v=ruler][aria-pressed=true],.viewbtns button[data-v=straight][aria-pressed=true]{background:#d23a3a;border-color:#d23a3a;color:#fff}
 /* Ruler: red measuring lines drawn over the 3D view */
 .ruler-svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 .ruler-lbl{position:absolute;left:0;top:0;transform:translate(-50%,-140%);pointer-events:none;font:600 11px var(--f-body);color:#fff;
   background:rgba(120,18,18,.9);border:1px solid #ff4a4a;border-radius:3px;padding:1px 6px;white-space:nowrap}
+.ruler-lbl.straight{transform:translate(-50%,40%);border-style:dashed}
 .three.ruling canvas{cursor:crosshair}
 .meas-lbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font:600 11px var(--f-body);color:#cfe0ff;
   background:rgba(28,28,28,.82);border:1px solid rgba(111,155,230,.6);border-radius:3px;padding:1px 6px;white-space:nowrap}
@@ -678,7 +679,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       </section>
       <section class="sheet" id="sheet-3d">
         <div class="sheet-h" title="Drag to move this view"><h3><span class="grip" aria-hidden="true">⋮⋮</span>3D preview</h3><span class="note" id="note3d"></span></div>
-        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the board's edges and to other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
+        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the board's edges and to other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button><button type="button" data-v="straight" aria-pressed="false" hidden title="Straight ruler: drag between two points to measure the straight distance through the air, above the board. The ends snap to the board's edges and to other lines (hold Ctrl to place freely). Double-click a line to remove it.">Straight</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button></div></div>
       </section>
     </div>
   </div>
@@ -1488,7 +1489,7 @@ function init3D(){
     if (drawMode && e.button === 0 && !fingerOnly(e)) { startStroke3(e); return; }
     if (rulerOn && !drawMode && e.button === 0 && !e.shiftKey) {   // Ruler: a drag that starts on the board measures
       const a = rulerPick(e, null);
-      if (a) { rulerDrag = {id: e.pointerId, a: a.p, sa: a.sy, b: a.p.clone(), sb: a.sy, hover: a}; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} render(); return; }
+      if (a) { rulerDrag = {id: e.pointerId, straight: rulerStraight, a: a.p, sa: a.sy, b: a.p.clone(), sb: a.sy, hover: a}; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} render(); return; }
     }
     if (e.button === 1 || e.altKey) e.preventDefault();   // no auto-scroll on middle click, no Alt menu
     drag = {id: e.pointerId, x:e.clientX, y:e.clientY, pan: e.button === 1 || (e.button === 0 && e.shiftKey), free: {x: rot.x, y: rot.y}};
@@ -1618,7 +1619,7 @@ function init3D(){
     if (v === 'fit') { stopGlide(); recentre(); lastView = null; return; }
     if (v === 'grid') { setGrid(!floor.visible); return; }
     if (v === 'measure') { measureOn = !measureOn; b.setAttribute('aria-pressed', String(measureOn)); try { localStorage.setItem('deckshaper-measure', measureOn ? '1' : '0'); } catch (e) {} setRuler(rulerOn); update(); return; }
-    if (v === 'ruler') { setRuler(!rulerOn); render(); return; }
+    if (v === 'ruler' || v === 'straight') { const st = v === 'straight'; setRuler(!(rulerOn && rulerStraight === st), st); render(); return; }
     if (v === 'top' || v === 'bottom') {
       const x = v === 'top' ? TOP : -TOP, yq = Math.round(rot.y/(2*Q))*2*Q;
       glideTo(x, again && Math.abs(rot.x - x) < 0.05 ? yq + 2*Q : yq);
@@ -1861,8 +1862,11 @@ function addMeasure3D(G){
    kept as a place on the board (s along the flat blank, y across), the line runs straight between them
    on the unrolled board and follows the concave and the kicks, and its length is measured along that
    path. Such a line stays on the board when its settings change. A line with an end off the board is a
-   straight line in space. Lengths are in board units, so they read in the current units. */
-let rulerOn = false, rulers = [], rulerDrag = null, rulerHover = null, edgeSegs = null;
+   straight line in space. Lengths are in board units, so they read in the current units.
+   The Straight button under Ruler draws the other kind: a straight line between its two ends, through
+   the air above the board, measuring the direct distance (drawn dashed). Its ends are kept on the board
+   in the same way, so it also moves with the board when the settings change. */
+let rulerOn = false, rulerStraight = false, rulers = [], rulerDrag = null, rulerHover = null, edgeSegs = null;
 let rulerG = null, rulerLift = 0;   // the board shown in 3D (null when it isn't) and how far it is lifted
 const RULER_RED = '#ff3b3b';
 function toScreen(v){
@@ -1905,6 +1909,12 @@ function rulerPath(l){
   if (!G || !A || !B) return [l.a, l.b];
   if (l._G === G && l._A === A && l._B === B && l._lift === rulerLift) return l._pts;
   const side = A.side === 'bot' && B.side === 'bot' ? 'bot' : 'top';
+  if (l.straight) {   // straight through the air: only the ends follow the board
+    const end = S => { const q = G.surf(S.s, S.y)[S.side === 'bot' && side === 'bot' ? 'bot' : 'top']; return new THREE.Vector3(q[0], q[1] + rulerLift, q[2]); };
+    l.a = end(A); l.b = end(B);
+    l._G = G; l._A = A; l._B = B; l._lift = rulerLift; l._pts = [l.a, l.b];
+    return l._pts;
+  }
   const n = Math.max(2, Math.min(400, Math.ceil(Math.hypot(B.s - A.s, B.y - A.y)/0.05)));
   const pts = [];
   for (let i=0;i<=n;i++){
@@ -1975,16 +1985,18 @@ function removeRulerAt(e){
   const i = rulerAt(e); if (i < 0) return false;
   rulers[i].el && rulers[i].el.remove(); rulers.splice(i, 1); render(); return true;
 }
-function setRuler(on){
-  rulerOn = !!on && measureOn;
-  const b = document.querySelector('#viewBtns [data-v=ruler]');
-  if (b) { b.hidden = !measureOn; b.setAttribute('aria-pressed', String(rulerOn)); }
+function setRuler(on, straight = rulerStraight){
+  rulerOn = !!on && measureOn; rulerStraight = !!straight;
+  const b = document.querySelector('#viewBtns [data-v=ruler]'), b2 = document.querySelector('#viewBtns [data-v=straight]');
+  if (b) { b.hidden = !measureOn; b.setAttribute('aria-pressed', String(rulerOn && !rulerStraight)); }
+  if (b2) { b2.hidden = !measureOn; b2.setAttribute('aria-pressed', String(rulerOn && rulerStraight)); }
   canvas.parentElement.classList.toggle('ruling', rulerOn);
   if (!rulerOn) { rulerDrag = null; rulerHover = null; }
   const m = canvas.parentElement.querySelector('.hint3d .m');
   if (m) {
     if (!m.dataset.orig) m.dataset.orig = m.textContent;
-    m.textContent = rulerOn ? 'Ruler: drag along the board to measure over its surface · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate' : m.dataset.orig;
+    m.textContent = rulerOn && rulerStraight ? 'Straight: drag between two points to measure the straight distance above the board · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate'
+      : rulerOn ? 'Ruler: drag along the board to measure over its surface · the ends snap to edges and other lines (hold Ctrl to place freely) · double-click a line to remove it · drag off the board to rotate' : m.dataset.orig;
   }
 }
 function clearRulers(){ rulers.forEach(l => l.el && l.el.remove()); rulers = []; rulerDrag = null; }
@@ -1993,11 +2005,11 @@ function drawRulers(){
   const show = measureOn, all = rulerDrag ? rulers.concat([rulerDrag]) : rulers, wrap = canvas.parentElement;
   let s = '';
   all.forEach(l => {
-    if (!l.el) { l.el = document.createElement('span'); l.el.className = 'ruler-lbl'; wrap.appendChild(l.el); }
+    if (!l.el) { l.el = document.createElement('span'); l.el.className = l.straight ? 'ruler-lbl straight' : 'ruler-lbl'; wrap.appendChild(l.el); }
     const pts = rulerPath(l), P2 = pts.map(toScreen), off = !show || P2.some(q => q.z > 1);
     l.el.hidden = off;
     if (off) return;
-    s += `<polyline points="${P2.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ')}" fill="none" stroke="${RULER_RED}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<polyline points="${P2.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' ')}" fill="none" stroke="${RULER_RED}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${l.straight ? ' stroke-dasharray="7 5"' : ''}/>`;
     [P2[0], P2[P2.length - 1]].forEach(q => { s += `<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3" fill="${RULER_RED}" stroke="#2a0a0a" stroke-width="1"/>`; });
     l.el.textContent = fmt(pathLen(pts), 2);
     const mid = P2[Math.floor(P2.length/2)], mid2 = P2[Math.ceil(P2.length/2) - (P2.length % 2 ? 0 : 1)] || mid;
