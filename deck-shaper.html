@@ -385,6 +385,7 @@ body:not(.fb-mode) .fb-only{display:none}
 .three.ruling canvas{cursor:crosshair}
 .meas-lbl{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font:600 11px var(--f-body);color:#cfe0ff;
   background:rgba(28,28,28,.82);border:1px solid rgba(111,155,230,.6);border-radius:3px;padding:1px 6px;white-space:nowrap}
+.meas-lbl.cmp{color:#ffd2a8;border-color:rgba(255,154,60,.7)}
 .hint3d .t{display:none}
 /* Touch screens (iPad, tablets): bigger things to tap, no double-tap zoom on controls. */
 button,select,label,.tab{touch-action:manipulation}
@@ -735,7 +736,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-08';
-  const SPLASH_NEW = 'New: keep your Library in a folder on your computer (Chrome and Edge), Notched Ends, and five COHARE skateboards boards in Base shapes.';
+  const SPLASH_NEW = 'New: keep your Library in a folder on your computer, measurements on the router template and the compared board, and Fit fills the 3D view.';
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
@@ -1569,7 +1570,7 @@ function init3D(){
     pan3.addScaledVector(right, -dx*s).addScaledVector(up, dy*s);
   };
   const dropStroke = () => { if (stroke && stroke.canvas) { stroke.el.remove(); stroke.str.remove(); stroke = null; } };
-  const recentre = () => { pan3.set(0, 0, 0); dist = 1; framedFor = null; update(); };
+  const recentre = () => { pan3.set(0, 0, 0); dist = 1; framedFor = null; doUpdate(); fitToView(); };
   canvas.addEventListener('pointerdown', e => {
     stopGlide();
     if (e.pointerType === 'touch') {
@@ -1598,7 +1599,7 @@ function init3D(){
       touches.set(e.pointerId, {x: e.clientX, y: e.clientY});
       if (pinch && touches.size >= 2) {
         const g = two();
-        dist = Math.max(0.4, Math.min(2.5, dist * pinch.d / g.d));
+        dist = Math.max(0.1, Math.min(2.5, dist * pinch.d / g.d));
         render(); panBy(g.x - pinch.x, g.y - pinch.y);
         pinch = g; render(); return;
       }
@@ -1732,7 +1733,7 @@ function init3D(){
   });
   canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
   canvas.addEventListener('dblclick', e => { if (!removeRulerAt(e)) recentre(); });   // remove a measuring line, or recentre and refit
-  canvas.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(0.4, Math.min(2.5, dist * (1 + Math.sign(e.deltaY)*0.08))); render(); }, {passive:false});
+  canvas.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(0.1, Math.min(2.5, dist * (1 + Math.sign(e.deltaY)*0.08))); render(); }, {passive:false});
 }
 function plyTexture(){
   const cv = document.createElement('canvas'); cv.width = 16; cv.height = 70; const g = cv.getContext('2d');
@@ -1919,11 +1920,13 @@ function buildCutSolid(G, S, rows, C){
 let measureOn = false, measLabels = [], noMeasure = false;
 try { measureOn = localStorage.getItem('deckshaper-measure') === '1'; } catch (e) {}
 // flatY: measure the router template instead, with every line lying flat on its top at that height.
-function addMeasure3D(G, flatY){
+// cmp: the board shown with Compare: its sizes go on the far side, in the compare colour.
+function addMeasure3D(G, flatY, cmp){
   const flat = flatY != null, X = s => G.prof(s).x, hw = G.hw0, y = flat ? flatY + 0.01 : 0.02, k = 0.18, pts = [];
-  const V = (x, yy, z) => new THREE.Vector3(x, yy, z);
+  const P = G.P, sd = cmp ? -1 : 1;
+  const V = (x, yy, z) => new THREE.Vector3(x, yy, z*sd);
   const seg = (a, b) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z);
-  const lbl = (v, text) => measLabels.push({v, text});
+  const lbl = (v, text) => measLabels.push({v, text, cmp});
   const dimX = (x1, x2, z, text, at) => { seg(V(x1, y, z), V(x2, y, z)); seg(V(x1, y, z-k), V(x1, y, z+k)); seg(V(x2, y, z-k), V(x2, y, z+k)); lbl(V(x1 + (x2 - x1)*(at || 0.5), y, z), text); };
   const xT = X(0), xTo = X(G.sTo), xTi = X(G.sTi), xNi = X(G.sNi), xNo = X(G.sNo), xN = X(G.L);
   const zA = hw + 1.2, zB = hw + 3.0;
@@ -1934,7 +1937,11 @@ function addMeasure3D(G, flatY){
   dimX(xNo, xN, zA, 'Nose ' + fmt(P.nose));
   dimX(xT, xN, zB, 'Length ' + fmt(G.boardLen, 2), 0.32);   // off-centre, clear of the wheelbase label
   const xm = X(G.s0);
-  if (flat) {   // the template: width straight across the plate, through the middle of the wheelbase
+  if (cmp) {   // its width: floating across the board, a little toward the nose from the current board's
+    const yw = G.surf(G.s0, hw).top[1] + 1.9, xw = xm + 2.5;
+    seg(V(xw, yw, -hw), V(xw, yw, hw)); seg(V(xw, yw - k, -hw), V(xw, yw + k, -hw)); seg(V(xw, yw - k, hw), V(xw, yw + k, hw));
+    lbl(V(xw, yw, 0), 'Width ' + fmt(P.width));
+  } else if (flat) {   // the template: width straight across the plate, through the middle of the wheelbase
     seg(V(xm, y, -hw), V(xm, y, hw)); seg(V(xm - k, y, -hw), V(xm + k, y, -hw)); seg(V(xm - k, y, hw), V(xm + k, y, hw));
     lbl(V(xm, y, -hw*0.45), 'Width ' + fmt(P.width));
   } else {
@@ -1954,9 +1961,9 @@ function addMeasure3D(G, flatY){
   });
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x6f9be6})));
+  group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: cmp ? 0xff9a3c : 0x6f9be6})));
   const wrap = canvas.parentElement;
-  measLabels.forEach(m => { m.el = document.createElement('span'); m.el.className = 'meas-lbl'; m.el.textContent = m.text; wrap.appendChild(m.el); });
+  measLabels.forEach(m => { if (m.el) return; m.el = document.createElement('span'); m.el.className = 'meas-lbl' + (m.cmp ? ' cmp' : ''); m.el.textContent = m.text; wrap.appendChild(m.el); });
 }
 /* Ruler: with Measure on, the Ruler button lets you drag red measuring lines across the 3D view. A drag
    that starts on the board (or on an edge or another line) draws a line and shows its length; one that
@@ -2258,7 +2265,7 @@ function build3D(G, G2){
   // Measurements first, so their labels are placed by this render (not left in the corner).
   if (measureOn && !noMeasure && show === 'board') {
     if (templ) addMeasure3D(G, baseY + Math.max(0.01, P.templateThk));   // the template's own sizes, on its top
-    else if (boardOn) addMeasure3D(G);
+    else if (boardOn) { addMeasure3D(G); if (G2) addMeasure3D(G2, null, true); }
   }
   render();
 }
@@ -2514,10 +2521,44 @@ function updateViewCube(){
   const ns = ends && ends.N.x < 0 ? -1 : 1, names = {'x+': ns > 0 ? 'NOSE' : 'TAIL', 'x-': ns > 0 ? 'TAIL' : 'NOSE', 'z+': ns > 0 ? 'RIGHT' : 'LEFT', 'z-': ns > 0 ? 'LEFT' : 'RIGHT'};
   c.querySelectorAll('span[data-lbl]').forEach(s => { const n = names[s.dataset.lbl] || s.dataset.lbl; if (s.textContent !== n) s.textContent = n; });
 }
+const camFit = () => frameL / (2*Math.tan(camera.fov*Math.PI/360)) / Math.min(1, camera.aspect) * 0.62 + frameL*0.2;
+/* Fit: from the current viewing angle, centre whatever the 3D view shows (board, molds or template, with
+   its measuring lines) and zoom so it just fills the view, with a small margin all round. */
+function fitToView(){
+  if (!renderer || !group) return;
+  group.updateMatrixWorld(true);
+  const pts = [], v = new THREE.Vector3();
+  group.traverse(o => {
+    const a = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+    if (!a || !(o.isMesh || o.isLine)) return;
+    const step = Math.max(1, Math.floor(a.count/2000));
+    for (let i=0;i<a.count;i+=step) pts.push(v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).clone());
+  });
+  if (!pts.length) return;
+  const toCam = new THREE.Vector3(Math.sin(rot.y)*Math.cos(rot.x), Math.sin(rot.x), Math.cos(rot.y)*Math.cos(rot.x));
+  const c0 = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+  camera.position.copy(c0).add(toCam); camera.lookAt(c0); camera.updateMatrixWorld();
+  const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), u = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const tv = Math.tan(camera.fov*Math.PI/360), th = tv*camera.aspect, m = 0.9;   // m: share of the view to fill
+  // Centre on the middle of the shape as seen from the camera, then step back until every point fits.
+  // Two passes, as the perspective shifts the middle a little.
+  let c = c0.clone(), R = 0;
+  for (let pass=0;pass<2;pass++){
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    pts.forEach(p => { const q = p.clone().sub(c), z = q.dot(toCam), k = R > 0 ? R/(R - z) : 1, x = q.dot(r)*k, y = q.dot(u)*k;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; });
+    c.addScaledVector(r, (x0 + x1)/2).addScaledVector(u, (y0 + y1)/2);
+    R = 0;
+    pts.forEach(p => { const q = p.clone().sub(c), z = q.dot(toCam);
+      R = Math.max(R, z + Math.abs(q.dot(r))/(th*m), z + Math.abs(q.dot(u))/(tv*m)); });
+  }
+  dist = R / camFit();
+  pan3.copy(c).sub(new THREE.Vector3(0, lookY, 0));
+  render();
+}
 function render(){
   if (!renderer) return;
-  const fit = frameL / (2*Math.tan(camera.fov*Math.PI/360)) / Math.min(1, camera.aspect) * 0.62 + frameL*0.2;
-  const R = fit * dist;
+  const R = camFit() * dist;
   target3.set(0, lookY, 0).add(pan3);
   camera.position.set(Math.sin(rot.y)*Math.cos(rot.x)*R, Math.sin(rot.x)*R, Math.cos(rot.y)*Math.cos(rot.x)*R).add(target3);
   camera.lookAt(target3); camera.updateMatrixWorld();
@@ -2580,12 +2621,17 @@ const room = () => Math.max(viewsEl.clientWidth,
 const GAP = 6;   // gutter between docked panels
 const defaultLayout = () => {
   const W = room() - 8, sideW = 330, rest = W - sideW - GAP, half = Math.floor((rest - GAP)/2);
-  const tall = Math.max(420, window.innerHeight - 260);
+  // Fill the window down to its bottom edge, so the page itself doesn't scroll: the Design panel runs
+  // the full height (it scrolls inside), and the 3D view ends level with it.
+  const wrap = viewsEl.closest('.wrap') || document.body, vr = viewsEl.getBoundingClientRect();
+  const trail = Math.max(0, wrap.getBoundingClientRect().bottom - vr.bottom) + (parseFloat(getComputedStyle(document.body).marginBottom) || 0);
+  const H = Math.max(640, Math.floor(window.innerHeight - (vr.top + scrollY) - 16 - trail - 1));   // 16: the room fitWorkspace leaves
+  const top = Math.min(300, Math.max(200, Math.round(H*0.36)));
   return {
-    'panel-design': {x: 0, y: 0, w: sideW, h: 300 + GAP + Math.max(440, tall + 170)},
-    'sheet-plan':   {x: sideW + GAP, y: 0, w: half, h: 300},
-    'sheet-side':   {x: sideW + GAP + half + GAP, y: 0, w: rest - half - GAP, h: 300},
-    'sheet-3d':     {x: sideW + GAP, y: 300 + GAP, w: rest, h: Math.max(440, tall + 470 - 300)},
+    'panel-design': {x: 0, y: 0, w: sideW, h: H},
+    'sheet-plan':   {x: sideW + GAP, y: 0, w: half, h: top},
+    'sheet-side':   {x: sideW + GAP + half + GAP, y: 0, w: rest - half - GAP, h: top},
+    'sheet-3d':     {x: sideW + GAP, y: top + GAP, w: rest, h: H - top - GAP},
   };
 };
 const saveLayout = () => { try { localStorage.setItem('deckshaper-layout2', JSON.stringify(layout)); } catch (e) {} };
@@ -2615,8 +2661,8 @@ function upgradeStates(s){
 }
 const validStates = s => !!upgradeStates(s);
 let saved = null;
-try { saved = JSON.parse(localStorage.getItem('deckshaper-docks') || 'null'); } catch (e) {}
-const saveDocks = () => { try { localStorage.setItem('deckshaper-docks', JSON.stringify(D.map(d => ({
+try { saved = JSON.parse(localStorage.getItem('deckshaper-docks2') || 'null'); } catch (e) {}
+const saveDocks = () => { try { localStorage.setItem('deckshaper-docks2', JSON.stringify(D.map(d => ({
   panels: d.panels, active: d.active, folded: d.folded,
   x: d.el.offsetLeft, y: d.el.offsetTop, w: d.el.offsetWidth, h: d.folded ? d.h : d.el.offsetHeight})))); } catch (e) {} };
 function fitWorkspace(){   // grow the workspace so the lowest dock always fits
@@ -2743,6 +2789,14 @@ function buildDocks(states){
   D = states.map(makeDock);
   clampDocks(); fitWorkspace();
 }
+// The default layout ends at the window's bottom edge: once placed, shorten the Design and 3D docks by
+// however much the page still sticks out below the window.
+function docksToWindow(){
+  const over = Math.ceil(document.documentElement.scrollHeight - window.innerHeight);
+  if (over <= 0) return;
+  D.forEach(d => { if (d.panels.includes('panel-design') || d.panels.includes('sheet-3d')) d.el.style.height = Math.max(300, d.el.offsetHeight - over) + 'px'; });
+  fitWorkspace();
+}
 /* ---------- Tablet layout ----------
    On touch screens (or when picked under ⋯ → Layout) there are no floating windows: the settings sit in
    one panel with a tab per settings group, and the views fill the rest of the screen. Landscape puts the
@@ -2824,8 +2878,10 @@ function applyLayout(){
   viewsEl.classList.add('free'); layoutEl.classList.add('free-all');
   if (D.length) { clampDocks(); fitWorkspace(); return; }
   let s = saved;   // the arrangement as last saved (it may have changed since the page opened)
-  try { s = JSON.parse(localStorage.getItem('deckshaper-docks') || 'null') || saved; } catch (e) {}
-  buildDocks(upgradeStates(s) || toDockStates(defaultLayout()));
+  try { s = JSON.parse(localStorage.getItem('deckshaper-docks2') || 'null') || saved; } catch (e) {}
+  const st = upgradeStates(s);
+  buildDocks(st || toDockStates(defaultLayout()));
+  if (!st) { docksToWindow(); [0, 400].forEach(t => setTimeout(() => { docksToWindow(); saveDocks(); }, t)); }   // again once the page has settled
   requestAnimationFrame(resize);
 }
 [coarse, portraitMQ].forEach(m => m.addEventListener ? m.addEventListener('change', applyLayout) : m.addListener(applyLayout));
@@ -2926,7 +2982,7 @@ const dockObserver = new ResizeObserver(() => {
 wide.addEventListener ? wide.addEventListener('change', applyLayout) : wide.addListener(applyLayout);
 $('resetLayout').addEventListener('click', () => {
   if (!wide.matches || isTablet()) return;
-  buildDocks(toDockStates(defaultLayout())); saveDocks();
+  buildDocks(toDockStates(defaultLayout())); docksToWindow(); saveDocks();
 });
 applyLayout();
 
