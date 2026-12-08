@@ -1014,8 +1014,11 @@ function geom(src){
   // the tip. Shape (50-100) sets how full the tip is: the curve leaves the side with a handle Shape% of
   // the taper length long, and arrives at the tip with a handle Shape% of the half-width long, so 50 is
   // a pointed, gradual tip and 100 a square, blunt one.
+  // Taper, notch and tip distances are measured from above (horizontally, from the tip), as the board is
+  // cut straight down through the template. The points are laid out that way here, and moved onto the
+  // flat blank once the side profile is known (below).
   let cT = P.tailTaper, cN = P.noseTaper;
-  if (cT + cN > L - 0.5) { const k = (L - 0.5)/(cT + cN); cT *= k; cN *= k; }
+  if (cT + cN > boardLen - 0.5) { const k = (boardLen - 0.5)/(cT + cN); cT *= k; cN *= k; }
   const tip = (c, shape, u) => {          // u = 0 at the tip, 1 at the taper point
     const sh = shape/100, t = 1 - u, m = 1 - t;
     return {d: c - c*(3*m*m*t*sh + 3*m*t*t + t*t*t), hw: hw0*(m*m*m + 3*m*m*t + 3*m*t*t*sh)};
@@ -1033,9 +1036,9 @@ function geom(src){
   const end = (c, shape, at, pin, tipw, u) => P.notched ? notch(c, at, pin, tipw, u) : tip(c, shape, u);
   const pts = [], M = (P._tipM || 64)*(P.notched ? 2 : 1);   // points per nose / tail curve (exports can ask for more)
   for (let i=0;i<=M;i++){ const t = end(cT, P.tailShape, P.tailNotchAt, P.tailNotchIn, P.tailTipW, i/M); pts.push({s: t.d, hw: t.hw}); }
-  const mid = Math.max(2, Math.ceil((L-cT-cN)/0.2));
-  for (let i=1;i<mid;i++) pts.push({s: cT + (L-cT-cN)*i/mid, hw: hw0});
-  for (let i=M;i>=0;i--){ const t = end(cN, P.noseShape, P.noseNotchAt, P.noseNotchIn, P.noseTipW, i/M); pts.push({s: L - t.d, hw: t.hw}); }
+  const nT = pts.length;   // tail points hold their distance from the tail tip in s for now
+  const tipPts = [];
+  for (let i=M;i>=0;i--){ const t = end(cN, P.noseShape, P.noseNotchAt, P.noseNotchIn, P.noseTipW, i/M); tipPts.push({s: t.d, hw: t.hw}); }
 
   // Side profile: angle ramps linearly through the bend, then holds at the kick angle.
   // Kicks: flat for Kick Gap past the outer holes, then a circular bend of the chosen radius until the
@@ -1146,6 +1149,18 @@ function geom(src){
     }
     return {top: q.top, bot: [X, b[1], Y]};
   };
+  // Move the outline onto the flat blank: each point's distance from its tip, seen from above, becomes
+  // the point on the blank whose top edge sits exactly that far from the tip once pressed (the edge's
+  // own position, so the lift of the kick concave at the rail is counted too).
+  {
+    const xT = prof(0).x, xN = prof(L).x;
+    const sAtX = (x, hw) => { let lo = 0, hi = L; for (let k=0;k<50;k++){ const m = (lo + hi)/2; if (surfN(m, hw).top[0] < x) lo = m; else hi = m; } return (lo + hi)/2; };
+    for (let i=0;i<nT;i++) pts[i].s = pts[i].s <= 1e-9 ? 0 : sAtX(xT + pts[i].s, pts[i].hw);
+    tipPts.forEach(p => { p.s = p.s <= 1e-9 ? L : sAtX(xN - p.s, p.hw); });
+    const a = pts[nT-1].s, b = tipPts[0].s, mid = Math.max(2, Math.ceil((b - a)/0.2));
+    for (let i=1;i<mid;i++) pts.push({s: a + (b - a)*i/mid, hw: hw0});
+    pts.push(...tipPts);
+  }
   const holes = [];
   [sTo,sTi,sNi,sNo].concat(dual ? [sNoOld] : []).forEach(s => [-1,1].forEach(k => holes.push({s, y:k*F.holeWide/2})));
   return {P, F, L, boardLen, hw0, dual, hp, sNoOld, sTo, sTi, sNi, sNo, s0, sNk, sTk, pts, prof, conc, surf, holes, molds,
