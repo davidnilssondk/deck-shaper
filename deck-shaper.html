@@ -532,8 +532,10 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       <div class="opt"><label for="kickGap">Flat Before Kick, in<small>Flat past the outer truck holes</small></label><input type="number" id="kickGap" min="-3" max="3" step="0.125"></div>
       <div class="opt"><label for="progressive">Curved Kicks<small>Kicks get steeper toward the tip</small></label><input type="checkbox" id="progressive"></div>
 
+      <div class="opt"><label for="notched">Notched Ends<small>Nose and tail drawn with a notch before the tip (set under Nose and Tail)</small></label><input type="checkbox" id="notched"></div>
+
       <h2>Nose</h2>
-      <div class="opt"><label for="nose">Nose Length, in</label><input type="number" id="nose" min="3" max="10" step="0.125"><span class="readout" id="noseRise"></span></div>
+      <div class="opt"><label for="nose">Nose Length, in</label><input type="number" id="nose" min="1" max="10" step="0.125"><span class="readout" id="noseRise"></span></div>
       <div class="opt"><label for="noseKick">Nose Kick Angle, deg</label><input type="number" id="noseKick" min="0" max="40" step="1"></div>
       <div class="opt"><label for="noseRadius">Nose Bend Radius, in<small>Bend into the kick</small></label><input type="number" id="noseRadius" min="0.25" max="20" step="1"></div>
       <div class="opt"><label for="ultNose">Nose End Angle, deg<small>Angle at the end of the mold</small></label><input type="number" id="ultNose" min="0" max="35" step="0.5"></div>
@@ -541,9 +543,12 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       <div class="opt"><label for="noseCtrl">Nose Curve Start, in<small>How long the kick stays flat before it lifts</small></label><input type="number" id="noseCtrl" min="0.05" max="20" step="0.05"></div>
       <div class="opt"><label for="noseTaper">Nose Taper, in<small>Where the sides start curving in, from the tip. Long tapers curve the sides the whole length (eggs, pigs)</small></label><input type="number" id="noseTaper" min="1" max="24" step="0.125"></div>
       <div class="opt"><label for="noseShape">Nose Roundness<small>50 = pointed · 100 = blunt, square</small></label><input type="number" id="noseShape" min="50" max="100" step="1"></div>
+      <div class="opt"><label for="noseNotchAt">Nose Notch At, in<small>Notched Ends: where the edge pulls in, from the tip</small></label><input type="number" id="noseNotchAt" min="0" max="24" step="0.125"></div>
+      <div class="opt"><label for="noseNotchIn">Nose Notch Pull, in<small>Half-width the edge pulls in toward. Smaller = deeper notch</small></label><input type="number" id="noseNotchIn" min="-2" max="6" step="0.125"></div>
+      <div class="opt"><label for="noseTipW">Nose Tip Width, in<small>Half-width handle at the tip. Bigger = squarer tip</small></label><input type="number" id="noseTipW" min="0" max="9" step="0.125"></div>
 
       <h2>Tail</h2>
-      <div class="opt"><label for="tail">Tail Length, in</label><input type="number" id="tail" min="3" max="10" step="0.125"><span class="readout" id="tailRise"></span></div>
+      <div class="opt"><label for="tail">Tail Length, in</label><input type="number" id="tail" min="1" max="10" step="0.125"><span class="readout" id="tailRise"></span></div>
       <div class="opt"><label for="tailKick">Tail Kick Angle, deg</label><input type="number" id="tailKick" min="0" max="40" step="1"></div>
       <div class="opt"><label for="tailRadius">Tail Bend Radius, in<small>Bend into the kick</small></label><input type="number" id="tailRadius" min="0.25" max="20" step="1"></div>
       <div class="opt"><label for="ultTail">Tail End Angle, deg<small>Angle at the end of the mold</small></label><input type="number" id="ultTail" min="0" max="35" step="0.5"></div>
@@ -551,6 +556,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       <div class="opt"><label for="tailCtrl">Tail Curve Start, in<small>How long the kick stays flat before it lifts</small></label><input type="number" id="tailCtrl" min="0.05" max="20" step="0.05"></div>
       <div class="opt"><label for="tailTaper">Tail Taper, in<small>Where the sides start curving in, from the tip</small></label><input type="number" id="tailTaper" min="1" max="24" step="0.125"></div>
       <div class="opt"><label for="tailShape">Tail Roundness<small>50 = pointed · 100 = blunt, square</small></label><input type="number" id="tailShape" min="50" max="100" step="1"></div>
+      <div class="opt"><label for="tailNotchAt">Tail Notch At, in<small>Notched Ends: where the edge pulls in, from the tip</small></label><input type="number" id="tailNotchAt" min="0" max="24" step="0.125"></div>
+      <div class="opt"><label for="tailNotchIn">Tail Notch Pull, in<small>Half-width the edge pulls in toward. Smaller = deeper notch</small></label><input type="number" id="tailNotchIn" min="-2" max="6" step="0.125"></div>
+      <div class="opt"><label for="tailTipW">Tail Tip Width, in<small>Half-width handle at the tip. Bigger = squarer tip</small></label><input type="number" id="tailTipW" min="0" max="9" step="0.125"></div>
 
       <h2>Kick Concave</h2>
       <div class="opt"><label for="concaveInKicks">Concave Through Kicks<small>Off = flat kicks</small></label><input type="checkbox" id="concaveInKicks"></div>
@@ -720,7 +728,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-08';
-  const SPLASH_NEW = 'New: rename saved boards in the Library, a straight ruler in the 3D view, and rulers that snap to the nose, tail and truck holes.';
+  const SPLASH_NEW = 'New: Notched Ends for nose and tail, and five boards shared by riders in the Library’s Base shapes.';
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
@@ -753,6 +761,9 @@ const DEFAULT = {showTemplate:false, templateThk:0.5, templateRes:8, templateWit
   progressive:false, ultNose:25, ultTail:24, noseHeight:2.5, tailHeight:2.25, noseCtrl:0.1, tailCtrl:0.2,
   // outline: taper point (distance from the tip where the side starts to curve in) and tip shape 50-100
   noseTaper:7, tailTaper:7.25, noseShape:72, tailShape:70,
+  // notched ends: each end is one curve from the taper point to the tip. Notch At = distance from the tip
+  // where the curve pulls in, Notch Pull = the half-width it pulls toward, Tip Width = half-width handle at the tip
+  notched:false, noseNotchAt:5.875, noseNotchIn:4, noseTipW:4, tailNotchAt:3.625, tailNotchIn:2, tailTipW:6,
   // kick concave: drop at the kick start, plus how much steeper the mold's edges kick than its centre
   noseBaseDrop:0.125, tailBaseDrop:0.125, noseAddAngle:1, tailAddAngle:1, noseAddRadius:1, tailAddRadius:1,
   noseAddUlt:2, tailAddUlt:2, noseAddHeight:0.2, tailAddHeight:0.2, noseAddCtrl:0.05, tailAddCtrl:0.05, kcRes:0,
@@ -815,10 +826,10 @@ const F = {
   holeLong:2.125, holeLongOld:2.5, holeWide:1.625, holeDia:7/32};
 // Contour spacing (height, in). "low"/"high" are names used by boards saved before the four steps.
 const CONTOUR_STEP = {ultra:0.0625, fine:0.125, medium:0.25, coarse:0.5, low:0.5, high:0.125};
-const BOOLS = ['showTemplate','templateWithBoard','showUncut','showHoles','concaveInKicks','showContours','tubConcave','progressive','moldHoles','notches','moldMatch','cutsOn','pins','bolts','keys'];
+const BOOLS = ['showTemplate','templateWithBoard','showUncut','showHoles','concaveInKicks','showContours','tubConcave','progressive','moldHoles','notches','moldMatch','cutsOn','pins','bolts','keys','notched'];
 const NUMS = ['width','wheelbase','nose','tail','concave','noseKick','tailKick','kickGap','noseRadius','tailRadius','transition',
   'thickness','flatWidth','tubRadius','ultNose','ultTail','noseHeight','tailHeight','noseCtrl','tailCtrl',
-  'noseTaper','tailTaper','noseShape','tailShape',
+  'noseTaper','tailTaper','noseShape','tailShape','noseNotchAt','noseNotchIn','noseTipW','tailNotchAt','tailNotchIn','tailTipW',
   'noseBaseDrop','tailBaseDrop','noseAddAngle','tailAddAngle','noseAddRadius','tailAddRadius',
   'noseAddUlt','tailAddUlt','noseAddHeight','tailAddHeight','noseAddCtrl','tailAddCtrl','kcRes',
   'moldLength','moldWidth','moldHeight','moldOffset','mholeDia','mholeLen','mholeWid','notchDia','modelRes','pinDia','pinHeight','clearance','keyHeight','templateThk','templateRes'];
@@ -834,6 +845,9 @@ const ACTIVE = {
   tailAddAngle: () => P.concaveInKicks && !P.progressive, tailAddRadius: () => P.concaveInKicks && !P.progressive,
   noseAddUlt: () => P.concaveInKicks && P.progressive, noseAddHeight: () => P.concaveInKicks && P.progressive, noseAddCtrl: () => P.concaveInKicks && P.progressive,
   tailAddUlt: () => P.concaveInKicks && P.progressive, tailAddHeight: () => P.concaveInKicks && P.progressive, tailAddCtrl: () => P.concaveInKicks && P.progressive,
+  noseShape: () => !P.notched, tailShape: () => !P.notched,
+  noseNotchAt: () => P.notched, noseNotchIn: () => P.notched, noseTipW: () => P.notched,
+  tailNotchAt: () => P.notched, tailNotchIn: () => P.notched, tailTipW: () => P.notched,
   contourRes: () => P.showContours, kcRes: () => P.concaveInKicks, templateThk: () => P.showTemplate, templateWithBoard: () => P.showTemplate,
   mholeDia: () => P.moldHoles && !P.moldMatch, mholeLen: () => P.moldHoles && !P.moldMatch, mholeWid: () => P.moldHoles && !P.moldMatch,
   notchDia: () => P.notches, moldLength: () => !P.moldMatch, moldWidth: () => !P.moldMatch,
@@ -1006,11 +1020,22 @@ function geom(src){
     const sh = shape/100, t = 1 - u, m = 1 - t;
     return {d: c - c*(3*m*m*t*sh + 3*m*t*t + t*t*t), hw: hw0*(m*m*m + 3*m*m*t + 3*m*t*t*sh)};
   };
-  const pts = [], M = P._tipM || 64;   // points per nose / tail curve (exports can ask for more)
-  for (let i=0;i<=M;i++){ const t = tip(cT, P.tailShape, i/M); pts.push({s: t.d, hw: t.hw}); }
+  // Notched ends: the side leaves the rail at the taper point and runs to the centre of the tip as one
+  // smooth curve through four handles: along the rail to Notch At (measured from the tip), in to Notch
+  // Pull at that spot, out to Tip Width at the tip, and on to the centre. A Notch Pull narrower than the
+  // tip pulls the edge in before the tip, which gives the notch.
+  const notch = (c, at, pin, tipw, u) => {   // u = 0 at the tip, 1 at the taper point
+    const a = Math.min(c, Math.max(0, at)), t = 1 - u, m = 1 - t;
+    const w = [m*m*m*m, 4*m*m*m*t, 6*m*m*t*t, 4*m*t*t*t, t*t*t*t];
+    const d = w[0]*c + (w[1] + w[2])*a, hw = (w[0] + w[1])*hw0 + w[2]*pin + w[3]*tipw;
+    return {d, hw: Math.max(0, hw)};
+  };
+  const end = (c, shape, at, pin, tipw, u) => P.notched ? notch(c, at, pin, tipw, u) : tip(c, shape, u);
+  const pts = [], M = (P._tipM || 64)*(P.notched ? 2 : 1);   // points per nose / tail curve (exports can ask for more)
+  for (let i=0;i<=M;i++){ const t = end(cT, P.tailShape, P.tailNotchAt, P.tailNotchIn, P.tailTipW, i/M); pts.push({s: t.d, hw: t.hw}); }
   const mid = Math.max(2, Math.ceil((L-cT-cN)/0.2));
   for (let i=1;i<mid;i++) pts.push({s: cT + (L-cT-cN)*i/mid, hw: hw0});
-  for (let i=M;i>=0;i--){ const t = tip(cN, P.noseShape, i/M); pts.push({s: L - t.d, hw: t.hw}); }
+  for (let i=M;i>=0;i--){ const t = end(cN, P.noseShape, P.noseNotchAt, P.noseNotchIn, P.noseTipW, i/M); pts.push({s: L - t.d, hw: t.hw}); }
 
   // Side profile: angle ramps linearly through the bend, then holds at the kick angle.
   // Kicks: flat for Kick Gap past the outer holes, then a circular bend of the chosen radius until the
@@ -3364,13 +3389,24 @@ const STARTERS = [
     d: {width: 7, wheelbase: 12, nose: 3, tail: 5, concave: 0.2, tubConcave: true, flatWidth: 2.25, tubRadius: 12, transition: 4, kickGap: 0.875, noseKick: 0, tailKick: 20, noseRadius: 4, tailRadius: 4, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: false, noseBaseDrop: 0.0625, noseAddAngle: 0.5, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.0625, tailAddAngle: 0.5, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 10, tailTaper: 12.75, noseShape: 72, tailShape: 70, thickness: 0.4375}},
   {id: 'st-sk-oldschool', type: 'skate', name: 'Old School', about: 'Wide old-school shape with old-school truck holes. From the sk8cad shape library.',
     d: {width: 10, wheelbase: 15.5, nose: 5, tail: 6.5, concave: 0.2, tubConcave: true, flatWidth: 3, tubRadius: 12, transition: 18, kickGap: 1, noseKick: 0, tailKick: 18, noseRadius: 4, tailRadius: 7, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: false, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 16, noseShape: 70, tailShape: 70, thickness: 0.4375, holePattern: 'old'}},
+  // Boards shared by riders (show: true keeps them in the Library while the older shapes are hidden)
+  {id: 'st-sk-septoi', type: 'skate', show: true, name: 'Septoi Twin Tail', about: 'Twin tail with notched ends. By Septoi.',
+    d: {width: 8.6, wheelbase: 14.5, nose: 6.7, tail: 6.6, concave: 0.4, tubConcave: true, flatWidth: 2, tubRadius: 9, transition: 4, kickGap: 1, noseKick: 20, tailKick: 19, noseRadius: 4, tailRadius: 4, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 1, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 1, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 10, tailTaper: 9, noseShape: 85, tailShape: 92, thickness: 0.4375, holePattern: 'new', notched: true, noseNotchAt: 1.45, noseNotchIn: 2, noseTipW: 3.3, tailNotchAt: 0.95, tailNotchIn: 3, tailTipW: 2}},
+  {id: 'st-sk-benjamin', type: 'skate', show: true, name: 'Benjamin Schmidt', about: 'Long tapers with notched ends. By Benjamin Schmidt.',
+    d: {width: 8.5, wheelbase: 14.375, nose: 7, tail: 7, concave: 0.5, tubConcave: true, flatWidth: 2.25, tubRadius: 9.5, transition: 3.5, kickGap: 1, noseKick: 20, tailKick: 20, noseRadius: 5, tailRadius: 5, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.09375, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.09375, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 15.5, noseShape: 80, tailShape: 80, thickness: 0.4375, holePattern: 'new', notched: true, noseNotchAt: 6.1075, noseNotchIn: 4, noseTipW: 4.3, tailNotchAt: 5.1075, tailNotchIn: 3.4, tailTipW: 5.1}},
+  {id: 'st-sk-robinson-twin', type: 'skate', show: true, name: 'Chris Robinson Twin Tail', about: 'Symmetrical egg-like twin. By Chris Robinson.',
+    d: {width: 8.5, wheelbase: 14.38, nose: 6.85, tail: 6.85, concave: 0.5, tubConcave: true, flatWidth: 2.25, tubRadius: 9.5, transition: 3.5, kickGap: 1, noseKick: 20, tailKick: 20, noseRadius: 5, tailRadius: 5, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.09375, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.09375, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 15, tailTaper: 15, noseShape: 77, tailShape: 77, thickness: 0.4375, holePattern: 'new'}},
+  {id: 'st-sk-jaevr', type: 'skate', show: true, name: 'Jævr', about: 'Notched nose, wide square tail. By Jævr.',
+    d: {width: 8.62, wheelbase: 14, nose: 6.75, tail: 6.75, concave: 0.5, tubConcave: true, flatWidth: 2.25, tubRadius: 9.5, transition: 3.5, kickGap: 1, noseKick: 20, tailKick: 20, noseRadius: 5, tailRadius: 5, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.09375, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.09375, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 14, noseShape: 80, tailShape: 100, thickness: 0.4375, holePattern: 'new', notched: true, noseNotchAt: 5.67, noseNotchIn: 4, noseTipW: 4.3, tailNotchAt: 2.17, tailNotchIn: 3.6, tailTipW: 5}},
+  {id: 'st-sk-robinson-pola', type: 'skate', show: true, name: 'Chris Robinson Pola', about: 'Narrow, long wheelbase, short notched ends. By Chris Robinson.',
+    d: {width: 6, wheelbase: 18, nose: 2.5, tail: 2, concave: 0.1, tubConcave: true, flatWidth: 2, tubRadius: 9, transition: 4, kickGap: 1, noseKick: 20, tailKick: 20, noseRadius: 4, tailRadius: 4, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 1, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 1, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 12, noseShape: 62, tailShape: 68, thickness: 0.4375, holePattern: 'new', notched: true, noseNotchAt: 2.4, noseNotchIn: 2.3, noseTipW: 1.4, tailNotchAt: 1, tailNotchIn: 1, tailTipW: 3.1}},
   {id: 'st-fb32', type: 'fb', name: 'Fingerboard 32 mm', about: 'The standard fingerboard: 32 mm wide, 96 mm long.', d: {}},
   {id: 'st-fb34', type: 'fb', name: 'Fingerboard 34 mm', about: 'A wider fingerboard with a longer wheelbase.',
     d: {width: 8.5, wheelbase: 11, nose: 4.875, tail: 4.75, noseTaper: 5.75, tailTaper: 6}},
   {id: 'st-fbtwin', type: 'fb', name: 'Fingerboard Twin', about: 'A 32 mm fingerboard with nose and tail the same.',
     d: {nose: 4.75, tail: 4.75, noseKick: 19, tailKick: 19, noseTaper: 5.625, tailTaper: 5.625, noseShape: 70, tailShape: 70}},
 ];
-// Set to true to show the built-in base shapes again. They are kept here, only hidden from the Library for now.
+// Set to true to show the older built-in base shapes again (shapes marked show: true are always shown). They are kept here, only hidden from the Library for now.
 const SHOW_STARTERS = false;
 const starterDesign = st => designOf({...defaultsFor(st.type), ...st.d, boardType: st.type});
 const starterPics = new Map();
@@ -3408,7 +3444,7 @@ function openStarter(st){
   renderLib();
 }
 function renderStarters(list){
-  const all = STARTERS.filter(st => st.type === (isFB() ? 'fb' : 'skate')), mine = SHOW_STARTERS ? all.filter(st => !hiddenStarters.has(st.id)) : [];
+  const all = STARTERS.filter(st => st.type === (isFB() ? 'fb' : 'skate')), mine = all.filter(st => (SHOW_STARTERS || st.show) && !hiddenStarters.has(st.id));
   const hidden = all.length - mine.length;
   const head = document.createElement('li'); head.className = 'lib-folder starters';
   const tw = document.createElement('button'); tw.type = 'button'; tw.className = 'tw'; tw.textContent = startersOpen ? '▾' : '▸';
@@ -3448,7 +3484,7 @@ function renderLib(){
   renderFolderPick();
   if (!items.length && !libFolders.length) {
     const li = document.createElement('li'); li.className = 'lib-empty';
-    li.textContent = SHOW_STARTERS ? 'No saved boards of your own yet. Open a base shape, or name the current board above and press Save.' : 'No saved boards of your own yet. Name the current board above and press Save.';
+    li.textContent = STARTERS.some(st => SHOW_STARTERS || st.show) ? 'No saved boards of your own yet. Open a base shape, or name the current board above and press Save.' : 'No saved boards of your own yet. Name the current board above and press Save.';
     list.appendChild(li);
   }
   sortedFolders().forEach(f => {
@@ -4372,11 +4408,22 @@ function fromTxtDesign(o, fileName){
     if (fb && isLen(ours)) n *= 10/FB_MM;   // cm → fingerboard units
     d[ours] = n;
   }
+  // Notched ends: the file places the notch from the middle of the wheelbase; shapeGOAT measures it from the tip.
+  if (o.make_cutouts === true || o.make_cutouts === 'true') {
+    const num = k => parseFloat(o[k]), k = fb ? 10/FB_MM : 1, half = num('wheelbase')/2 + (num('truck_hole_length') || 2.125);
+    const ends = [['nose', 'noseLipX', 'noseLipY', 'noseY', 'nose_length'], ['tail', 'tailLipX', 'tailLipY', 'tailY', 'tail_length']];
+    if (ends.every(e => e.slice(1).every(x => isFinite(num(x)))) && isFinite(half)) {
+      d.notched = true;
+      for (const [e, lx, ly, y, len] of ends) {
+        d[e + 'NotchAt'] = (half + num(len) - num(lx))*k; d[e + 'NotchIn'] = num(ly)*k; d[e + 'TipW'] = num(y)*k;
+      }
+    }
+  }
   const type = fb ? 'fb' : 'skate';
   // The truck hole length tells the pattern: 2.5" is old school, about 2 1/8" new school.
   const holes = fb ? 'fb75' : Math.abs(parseFloat(o.truck_hole_length) - 2.5) < 0.1 ? 'old' : 'new';
   const design = designOf({...defaultsFor(type), ...d, boardType: type, holePattern: holes, moldMatch: true});
-  const left = [['drop_deck', 'drop deck'], ['wheel_flares', 'wheel flares'], ['rocker', 'rocker'], ['make_cutouts', 'cut-outs']]
+  const left = [['drop_deck', 'drop deck'], ['wheel_flares', 'wheel flares'], ['rocker', 'rocker']]
     .filter(([k]) => o[k] === true || o[k] === 'true').map(([, l]) => l);
   const item = {id: newId(), name, savedAt: new Date().toISOString(), design, folder: null,
     info: cleanInfo({type: fb ? 'Fingerboard' : '', notes: `Loaded from “${fileName}”.` + (left.length ? ` Not brought over: ${left.join(', ')}.` : '')})};
