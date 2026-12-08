@@ -259,6 +259,7 @@ body.scrubbing, body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .lib-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:#2a2a2a;border:1px solid transparent;border-radius:4px;padding:6px 8px}
 .lib-item.current{border-color:var(--select)}
 .lib-item .nm{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-item .nm-edit{width:100%;min-width:0;box-sizing:border-box;font:600 12.5px var(--f-body);padding:2px 6px}
 .lib-item .meta{grid-column:1;font-size:11px;color:var(--muted)}
 .lib-item .btns{grid-column:2;grid-row:1 / span 2;display:flex;gap:4px}
 .lib-item .lib-btn{padding:3px 8px;font-size:11.5px}
@@ -719,7 +720,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-08';
-  const SPLASH_NEW = 'New: a straight ruler in the 3D view, and rulers that snap to the nose, tail and truck holes.';
+  const SPLASH_NEW = 'New: rename saved boards in the Library, a straight ruler in the 3D view, and rulers that snap to the nose, tail and truck holes.';
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
@@ -3099,6 +3100,7 @@ const sameDesign = (a, b) => JSON.stringify(designOf({...DEFAULT, ...a})) === JS
 const newId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const LIB_LOCAL = 'deckshaper-library';
 let libItems = [], libMode = 'local', libColl = null, compare = null, cur = null, pendingDelete = null;
+let renamingBoard = null, boardDraft = null;   // the saved board whose name is being edited, and the typed text
 // Starting on the standard board means no library board is open yet.
 try { localStorage.removeItem('deckshaper-current'); } catch (e) {}
 const saveCur = () => { try { localStorage.setItem('deckshaper-current', JSON.stringify(cur)); } catch (e) {} };
@@ -3210,7 +3212,20 @@ function itemLi(it, inFolder){
   li.className = 'lib-item' + (inFolder ? ' in-folder' : '') + (cur && cur.id === it.id ? ' current' : '') + (compare && compare.id === it.id ? ' comparing' : '');
   const th = document.createElement('span'); th.className = 'thumb'; th.innerHTML = boardThumb(it);
   th.title = 'Click for details · double-click to open'; th.addEventListener('dblclick', () => openBoard(it));
-  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name || 'Untitled board'; nm.title = nm.textContent;
+  let nm;
+  if (renamingBoard === it.id) {   // the name becomes a text box: Enter or clicking away saves, Esc cancels
+    nm = document.createElement('input'); nm.type = 'text'; nm.className = 'nm nm-edit'; nm.maxLength = 80; nm.autocomplete = 'off';
+    nm.value = boardDraft !== null ? boardDraft : (it.name || ''); nm.placeholder = 'Untitled board'; nm.setAttribute('aria-label', 'Board name');
+    nm.addEventListener('input', () => { boardDraft = nm.value; });
+    let done = false;
+    const finish = keep => { if (done || !nm.isConnected) return; done = true; const v = boardDraft !== null ? boardDraft : nm.value; boardDraft = null; renamingBoard = null; if (keep) renameBoard(it, v); else renderLib(); };
+    nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } e.stopPropagation(); });
+    nm.addEventListener('blur', () => finish(true));
+    setTimeout(() => { nm.focus(); nm.select(); }, 0);
+  } else {
+    nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = it.name || 'Untitled board'; nm.title = nm.textContent + ' · double-click to rename';
+    nm.addEventListener('dblclick', e => { e.stopPropagation(); renamingBoard = it.id; boardDraft = null; renderLib(); });
+  }
   const meta = document.createElement('span'); meta.className = 'meta';
   const inf = it.info || {};
   meta.textContent = (inf.creator ? `by ${inf.creator} · ` : '') + (isFB(d) ? 'Fingerboard · ' : '') + `${fmt(d.width, 3, d)} × ${fmt(boardLength(d), 2, d)} · WB ${fmt(d.wheelbase, 3, d)} · ${whenText(it.savedAt)}`;
@@ -3218,6 +3233,7 @@ function itemLi(it, inFolder){
   const mk = (label, cls, fn, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lib-btn ' + (cls || ''); b.textContent = label; if (title) b.title = title; b.addEventListener('click', fn); btns.appendChild(b); return b; };
   mk('Load', '', () => openBoard(it), 'Load this board for editing');
   mk(compare && compare.id === it.id ? 'Comparing' : 'Compare', compare && compare.id === it.id ? 'on' : '', () => toggleCompare(it), 'Show this board on top of the current one');
+  mk('Rename', '', () => { renamingBoard = it.id; boardDraft = null; renderLib(); }, 'Give this saved board a new name');
   mk(pendingDelete === it.id ? 'Sure?' : 'Delete', pendingDelete === it.id ? 'danger' : '', () => askDelete(it), 'Delete this saved board');
   if (pendingDelete === it.id) mk('No', '', cancelDelete, 'Keep this board');
   const mv = document.createElement('select'); mv.className = 'lib-move'; mv.title = 'Move to folder';
@@ -3229,7 +3245,7 @@ function itemLi(it, inFolder){
   li.append(th, nm, btns, meta, mv);
   // One click on the card shows its details box (creator, board type, email, comments); click again to hide.
   li.addEventListener('click', e => {
-    if (e.target.closest('button, select, .lib-info')) return;
+    if (e.target.closest('button, select, input, .lib-info')) return;
     if (infoOpen.has(it.id)) infoOpen.delete(it.id); else infoOpen.add(it.id);
     renderLib();
   });
@@ -3263,6 +3279,19 @@ function infoBox(it){
   ta.addEventListener('change', () => saveInfo(it, 'notes', ta.value));
   box.append(cl, ta);
   return box;
+}
+// Rename a saved board. It keeps its place in the list (its saved time doesn't change); if it's the board
+// that's open, the name at the top of the Library and in export file names follows.
+async function renameBoard(it, value){
+  const name = String(value).trim().slice(0, 80);
+  if (!name || name === it.name) { renderLib(); return; }
+  const old = it.name, item = {...it, name};
+  if (libMode === 'cloud') libItems = libItems.map(x => x.id === it.id ? item : x);
+  if (!(await putItem(item))) { renderLib(); return; }
+  if (cur && cur.id === it.id) { cur.name = name; saveCur(); $('libName').value = name; showExpName(); }
+  if (compare && compare.id === it.id) compare.name = name;
+  note(`Renamed “${old || 'Untitled board'}” to “${name}”.`);
+  renderLib();
 }
 async function saveInfo(it, key, value){
   const info = {...(it.info || {}), [key]: String(value).trim()};
