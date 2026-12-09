@@ -198,6 +198,18 @@ body.scrubbing, body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .opt input[type=checkbox]{width:15px;height:15px;accent-color:var(--select)}
 /* A little room and a faint line between groups of settings */
 .opt.opt-group{margin-top:8px;padding-top:8px;border-top:1px solid #3a3a3a}
+/* Compare: the compared board's value sits between the name and the field */
+.opt .cmpv{display:none}
+body.comparing .opt{grid-template-columns:minmax(0,1fr) 62px 110px}
+body.comparing .opt:has(select){grid-template-columns:minmax(0,1fr) 62px minmax(96px,170px)}
+body.comparing .opt .cmpv{display:block;grid-column:2;grid-row:1;justify-self:end;font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;color:#ff9a3c;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62px;cursor:pointer;padding:2px 3px;border-radius:3px}
+body.comparing .opt .cmpv.diff{opacity:1}
+body.comparing .opt .cmpv:hover{background:#3a2a1a}
+body.comparing .opt label{grid-column:1;grid-row:1}
+.cmp-legend{display:none;margin:0 0 6px;font-size:11.5px;color:var(--muted)}
+.cmp-legend b{color:#ff9a3c;font-weight:500}
+body.comparing .cmp-legend{display:block}
+.cmp-inline{color:#ff9a3c;font-style:normal;margin-left:8px}
 /* Lengths: the unit (mm / in) shown at the right end of the number field */
 .num-u{position:relative;display:block;min-width:0}
 .num-u input[type=number]{padding-right:28px !important}
@@ -516,6 +528,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
     <div class="sidecol" id="sidecol">
     <aside aria-label="Board options" id="panel-design">
       <h2>Design Your Board</h2>
+      <p class="cmp-legend" id="cmpLegend"></p>
       <p class="blen">Board Length: <b id="blen"></b>
         <small>(To change this, update wheelbase, nose length, and tail length.)</small></p>
 
@@ -735,8 +748,8 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 </div>
 <script>
 (() => {
-  const SPLASH_UPDATED = '2026-12-08';
-  const SPLASH_NEW = 'New: keep your Library in a folder on your computer, measurements on the router template and the compared board, and Fit fills the 3D view.';
+  const SPLASH_UPDATED = '2026-12-09';
+  const SPLASH_NEW = 'New: when you compare boards, Design Your Board shows the compared board’s values in orange next to yours.';
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
@@ -1280,7 +1293,51 @@ function renderStats(G, G2){
   const a = row(G), b = G2 ? row(G2) : null;
   $('stats').innerHTML = names.map((k, i) => `<div class="stat"><span>${k}</span><b>${fmt(a[i], dec[i])}</b>` +
     (b ? `<i class="cmp">${fmt(b[i], dec[i])}</i>` : '') + `</div>`).join('');
+  renderCmpVals(G2);
 }
+// Compare: show the compared board's value of every setting next to your own, in orange. Values that
+// differ from yours are bright, equal ones faded. Click a compared value to use it on your board.
+const cmpInline = (id, text) => {
+  const el = $(id); let i = el.parentElement.querySelector(':scope > .cmp-inline[data-for="' + id + '"]');
+  if (!text) { if (i) i.remove(); return; }
+  if (!i) { i = document.createElement('i'); i.className = 'cmp-inline'; i.dataset.for = id; el.after(i); }
+  i.textContent = text;
+};
+function cmpDesign(){ return compare ? {...(compare.design && compare.design.boardType === 'fb' ? DEFAULT_FB : DEFAULT), ...compare.design} : null; }
+function renderCmpVals(G2){
+  const C = cmpDesign(), on = !!(C && G2);
+  document.body.classList.toggle('comparing', on);
+  $('cmpLegend').innerHTML = on ? 'Comparing with <b></b>: its values are shown in orange. Click one to use it.' : '';
+  if (on) $('cmpLegend').querySelector('b').textContent = compare.name || 'board';
+  cmpInline('blen', on ? fmt(G2.boardLen, 2) : '');
+  cmpInline('noseRise', on ? fmt(G2.noseRise, 2) : '');
+  cmpInline('tailRise', on ? fmt(G2.tailRise, 2) : '');
+  const keys = [...NUMS, ...BOOLS, ...SELECTS].filter(k => !VIEW_KEYS.includes(k));
+  for (const k of keys) {
+    const inp = $(k); if (!inp) continue;
+    const opt = inp.closest('.opt'); if (!opt) continue;
+    let c = opt.querySelector(':scope > .cmpv');
+    if (!on) { if (c) c.textContent = ''; continue; }
+    if (!c) {
+      c = document.createElement('span'); c.className = 'cmpv'; c.dataset.k = k;
+      opt.querySelector('label').after(c);
+    }
+    const v = C[k]; let text, same;
+    if (NUMS.includes(k)) {
+      const sv = isLen(k) ? +(v*unitK(C)).toFixed(showMM() ? 2 : 4) : v;
+      text = String(sv); same = Math.abs(sv - toShown(k, P[k])) < 1e-6 && isFB(C) === isFB();
+    } else if (BOOLS.includes(k)) { text = v ? 'on' : 'off'; same = !!v === !!P[k]; }
+    else { const o = [...inp.options].find(o => o.value === String(v)); text = o ? o.textContent : String(v); same = String(v) === String(P[k]); }
+    c.textContent = text; c.classList.toggle('diff', !same);
+    c.title = `${compare.name || 'Compared board'}: ${text}` + (NUMS.includes(k) ? (isLen(k) ? (showMM() ? ' mm' : ' in') : ' deg') : '') + (same ? ' (same as yours)' : '. Click to use this value.');
+  }
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('.cmpv'); if (!c) return;
+  const C = cmpDesign(), k = c.dataset.k; if (!C || !k || isFB(C) !== isFB()) return;
+  const inp = $(k); if (inp && inp.disabled) return;
+  commit(); P[k] = C[k]; syncControls(); update(); commit();
+});
 
 /* ---------- zoom & pan for the 2D drawings ----------
    Mouse wheel zooms toward the cursor (the panel keeps its size), drag pans when zoomed in,
