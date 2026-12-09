@@ -350,7 +350,7 @@ footer{color:var(--muted);font-size:14px}
       <dt>Apply Cut-outs</dt><dd>Off shows the full board again without deleting your shapes. Turn it back on to cut them.</dd>
       <dt>Mirror Left/Right</dt><dd>Cuts every shape on both rails, the same on each side. Ticking it mirrors the cut-outs already on the board straight away; unticking removes the copies. New cut-outs follow the tick.</dd>
       <dt>Lazy Mouse, Lazy Radius <span class="u">px</span></dt><dd>The pen trails behind the cursor on a string, so shaky hand movements don't reach the line. A longer string gives smoother, slower lines.</dd>
-      <dt>Smooth cut edges</dt><dd>Every cut-out is turned into a smooth curve through the points you drew, with a point about every 0.6 mm, so the edge has no visible flat facets in the 3D view, the 3D files or the router template, even where you drew fast.</dd>
+      <dt>Cut Smoothing <span class="u">in</span></dt><dd>Every cut-out is first re-spaced to one point every Cut Smoothing along the line you drew (default 1/4", about 6 mm), which takes out the small wobbles of a hand-drawn line. The cut edge is then a smooth curve through those points, with a point about every 0.6 mm, in the 3D view, the 3D files and the router template, and the cut walls are shaded smoothly like the rails. Bigger = smoother; smaller = closer to exactly what you drew. It is saved with the board.</dd>
       <dt>× next to a cut-out, Clear all</dt><dd>Deletes one shape, or all of them. Undo brings them back.</dd>
     </dl>
     <p class="note">On iPad: once you've drawn with the Apple Pencil, only the Pencil draws, and fingers move the view. That way your palm can't draw by accident.</p>
