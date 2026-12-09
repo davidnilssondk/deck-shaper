@@ -751,9 +751,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-09';
-  const SPLASH_NEW = 'New: when you compare boards, Design Your Board shows the compared board’s values in orange next to yours.';
+  const SPLASH_NEW = 'New: cut-outs are smooth curves now, with no flat facets in 3D, the exports or the router template.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.3';
+  const APP_VERSION = '1.3.1';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -1207,22 +1207,69 @@ function winding(pts, x, y){
   }
   return w;
 }
+// Cut-outs have many points, so their edges are filed in bands across the board (by y): a point test or
+// a crossing test only looks at the edges in its own band.
+const CUT_BAND = 0.1;
 const mkCut = pts => {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
   pts.forEach(p => { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); });
-  return {pts, box: [a, b, c, d]};
+  const bands = new Map();
+  for (let i=0, n=pts.length, j=n-1; i<n; j=i++){
+    const lo = Math.floor(Math.min(pts[i][1], pts[j][1])/CUT_BAND), hi = Math.floor(Math.max(pts[i][1], pts[j][1])/CUT_BAND);
+    for (let k=lo;k<=hi;k++){ if (!bands.has(k)) bands.set(k, []); bands.get(k).push(i); }
+  }
+  return {pts, box: [a, b, c, d], bands};
 };
+// The edges (by end index i: from i-1 to i) that may reach between y0 and y1.
+const cutEdges = (c, y0, y1) => {
+  const lo = Math.floor(Math.min(y0, y1)/CUT_BAND), hi = Math.floor(Math.max(y0, y1)/CUT_BAND);
+  if (lo === hi) return c.bands.get(lo) || [];
+  const set = new Set(); for (let k=lo;k<=hi;k++) (c.bands.get(k) || []).forEach(i => set.add(i));
+  return [...set];
+};
+function windingC(c, x, y){
+  let w = 0; const pts = c.pts, n = pts.length;
+  for (const i of cutEdges(c, y, y)){
+    const j = (i - 1 + n) % n, x1 = pts[j][0], y1 = pts[j][1], x2 = pts[i][0], y2 = pts[i][1];
+    const side = (x2-x1)*(y-y1) - (x-x1)*(y2-y1);
+    if (y1 <= y) { if (y2 > y && side > 0) w++; } else if (y2 <= y && side < 0) w--;
+  }
+  return w;
+}
 // The board's active cut-outs, in absolute flat-blank coordinates (s, y).
 // A stored cut-out is a list of points, or {pts, mirror: true} for one drawn in Mirror mode, which also
 // cuts the same shape flipped to the other side of the centre line.
+// Drawn points can be far apart where the pen moved fast, so every cut-out is drawn, shown and exported
+// as a smooth closed curve through its points (centripetal Catmull-Rom), with a point every CUT_STEP.
+const CUT_STEP = 0.025;   // in (about 0.6 mm)
+const smoothCache = new WeakMap();
+function smoothRing(pts){
+  if (smoothCache.has(pts)) return smoothCache.get(pts);
+  const n = pts.length, out = [];
+  if (n < 4) { smoothCache.set(pts, pts); return pts; }
+  for (let i=0;i<n;i++){
+    const p0 = pts[(i-1+n)%n], p1 = pts[i], p2 = pts[(i+1)%n], p3 = pts[(i+2)%n];
+    const d = (a, b) => Math.max(1e-6, Math.sqrt(Math.hypot(b[0]-a[0], b[1]-a[1])));
+    const t0 = 0, t1 = t0 + d(p0, p1), t2 = t1 + d(p1, p2), t3 = t2 + d(p2, p3);
+    const m = Math.max(1, Math.ceil(Math.hypot(p2[0]-p1[0], p2[1]-p1[1])/CUT_STEP));
+    for (let k=0;k<m;k++){
+      const t = t1 + (t2 - t1)*k/m, L = (a, b, ta, tb) => [0, 1].map(e => ((tb - t)*a[e] + (t - ta)*b[e])/(tb - ta));
+      const A1 = L(p0, p1, t0, t1), A2 = L(p1, p2, t1, t2), A3 = L(p2, p3, t2, t3);
+      const B1 = L(A1, A2, t0, t2), B2 = L(A2, A3, t1, t3);
+      out.push(L(B1, B2, t1, t2));
+    }
+  }
+  smoothCache.set(pts, out); return out;
+}
 const cutShapes = c => {
-  const pts = Array.isArray(c) ? c : c && Array.isArray(c.pts) ? c.pts : null;
-  if (!pts || pts.length < 3) return [];
+  const raw = Array.isArray(c) ? c : c && Array.isArray(c.pts) ? c.pts : null;
+  if (!raw || raw.length < 3) return [];
+  const pts = smoothRing(raw);
   return c.mirror ? [pts, pts.map(p => [p[0], -p[1]])] : [pts];
 };
-const cutPolys = G => G.P.cutsOn && Array.isArray(G.P.cuts)
-  ? G.P.cuts.flatMap(cutShapes).map(c => mkCut(c.map(p => [p[0] + G.s0, p[1]]))) : [];
-const inCut = (C, x, y) => C.some(c => x >= c.box[0] && x <= c.box[2] && y >= c.box[1] && y <= c.box[3] && winding(c.pts, x, y) !== 0);
+const cutPolys = G => G._cuts || (G._cuts = G.P.cutsOn && Array.isArray(G.P.cuts)
+  ? G.P.cuts.flatMap(cutShapes).map(c => mkCut(c.map(p => [p[0] + G.s0, p[1]]))) : []);
+const inCut = (C, x, y) => C.some(c => x >= c.box[0] && x <= c.box[2] && y >= c.box[1] && y <= c.box[3] && (c.bands ? windingC(c, x, y) : winding(c.pts, x, y)) !== 0);
 // Crossing of segments a-b and c-d, strictly inside both: [t along a-b, u along c-d], or null.
 function segX(a, b, c, d){
   const rx = b[0]-a[0], ry = b[1]-a[1], sx = d[0]-c[0], sy = d[1]-c[1], den = rx*sy - ry*sx;
@@ -1252,8 +1299,10 @@ function regionRings(G, extra){
       E.push({a, b, o: !!poly.o, x: [], box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]});
     }
   });
+  E.sort((p, q) => p.box[0] - q.box[0]);   // sweep along the board: stop once the edges start past this one
   for (let i=0;i<E.length;i++) for (let j=i+1;j<E.length;j++){
     const e = E[i], f = E[j];
+    if (f.box[0] > e.box[2]) break;
     if (e.o && f.o) continue;
     if (e.box[2] < f.box[0] || f.box[2] < e.box[0] || e.box[3] < f.box[1] || f.box[3] < e.box[1]) continue;
     if (e.a === f.a || e.a === f.b || e.b === f.a || e.b === f.b) continue;
@@ -1923,27 +1972,73 @@ function refineRows(rows, a, b, h){
    outside the cuts (corners inside a cut are dropped, and the cut's edge is found exactly on each
    cell side it crosses), with walls the deck's thickness along the cut edges and the remaining rails.
    Returns which grid points are kept, for the contours. */
+// Ear clipping for one small cell polygon: triangles counter-clockwise, every point kept (even slivers),
+// so neighbouring cells and the cut walls still meet edge to edge.
+function earClip(v, ar){
+  const L = v.map((_, k) => k); if (ar < 0) L.reverse();
+  const cr = (a, b, c) => (v[b].x-v[a].x)*(v[c].y-v[a].y) - (v[c].x-v[a].x)*(v[b].y-v[a].y), out = [];
+  let guard = 0;
+  while (L.length > 3 && guard++ < 1000) {
+    let cut = -1;
+    for (let k=0;k<L.length && cut < 0;k++){
+      const a = L[(k-1+L.length)%L.length], b = L[k], c = L[(k+1)%L.length];
+      if (cr(a, b, c) < -1e-12) continue;
+      if (L.some(q => q !== a && q !== b && q !== c && cr(a, b, q) > 1e-12 && cr(b, c, q) > 1e-12 && cr(c, a, q) > 1e-12)) continue;
+      cut = k;
+    }
+    if (cut < 0) cut = 0;
+    out.push([L[(cut-1+L.length)%L.length], L[cut], L[(cut+1)%L.length]]); L.splice(cut, 1);
+  }
+  if (L.length === 3) out.push([L[0], L[1], L[2]]);
+  return out;
+}
 function buildCutSolid(G, S, rows, C){
   const {top, bot, nr, nv} = S, T = top.slice(), B = bot.slice(), UV = [], prm = [];
   rows.forEach((r, i) => { for (let j=0;j<nv;j++){ UV.push(i/(nr-1), j/(nv-1)); prm.push(r.s, (-1 + 2*j/(nv-1))*r.hw); } });
   const N = nr*nv, ins = new Uint8Array(N);
   for (let k=0;k<N;k++) ins[k] = inCut(C, prm[2*k], prm[2*k+1]) ? 0 : 1;
-  const xs = new Map();
+  const xs = new Map(), xinfo = new Map(), pv = new Map();
   const cross = (a, b) => {   // point where a cut's edge crosses the grid edge from a (kept) to b (cut away)
     const key = a + '_' + b;
     if (xs.has(key)) return xs.get(key);
     const A = [prm[2*a], prm[2*a+1]], Bp = [prm[2*b], prm[2*b+1]];
     const lo0 = Math.min(A[0], Bp[0]), hi0 = Math.max(A[0], Bp[0]), lo1 = Math.min(A[1], Bp[1]), hi1 = Math.max(A[1], Bp[1]);
-    let t = 2;
-    C.forEach(c => {
+    let t = 2, hit = null;
+    C.forEach((c, ci) => {
       if (c.box[0] > hi0 || c.box[2] < lo0 || c.box[1] > hi1 || c.box[3] < lo1) return;
-      for (let i=0, n=c.pts.length, j=n-1; i<n; j=i++){ const r = segX(A, Bp, c.pts[j], c.pts[i]); if (r && r[0] < t) t = r[0]; }
+      const n = c.pts.length;
+      for (const i of cutEdges(c, lo1, hi1)){ const r = segX(A, Bp, c.pts[(i - 1 + n) % n], c.pts[i]); if (r && r[0] < t) { t = r[0]; hit = {ci, si: i}; } }
     });
     if (t > 1) t = 0.5;
     const s = A[0] + (Bp[0]-A[0])*t, y = A[1] + (Bp[1]-A[1])*t, q = G.surf(s, y), id = T.length/3;
     T.push(...q.top); B.push(...q.bot); prm.push(s, y);
     UV.push(UV[2*a] + (UV[2*b] - UV[2*a])*t, UV[2*a+1] + (UV[2*b+1] - UV[2*a+1])*t);
-    xs.set(key, id); return id;
+    xs.set(key, id); if (hit) xinfo.set(id, hit); return id;
+  };
+  // A cut-out's own point, as a vertex (made once, shared by the cells around it).
+  const cutVert = (ci, vi, i) => {
+    const key = ci + '_' + vi;
+    if (pv.has(key)) return pv.get(key);
+    const [s, y] = C[ci].pts[vi], q = G.surf(s, y), id = T.length/3, r0 = rows[i], r1 = rows[i+1];
+    const f = Math.min(1, Math.max(0, (s - r0.s)/((r1.s - r0.s) || 1))), hw = r0.hw + (r1.hw - r0.hw)*f;
+    T.push(...q.top); B.push(...q.bot); prm.push(s, y);
+    UV.push((i + f)/(nr - 1), Math.min(1, Math.max(0, (y/(hw || 1) + 1)/2)));
+    pv.set(key, id); return id;
+  };
+  // The cut-out's points between where it leaves a cell (L) and comes back in (E), if they all lie in the cell.
+  const cutPath = (L, E, i, box) => {
+    const a = xinfo.get(L), b = xinfo.get(E);
+    if (!a || !b || a.ci !== b.ci || a.si === b.si) return [];
+    const pts = C[a.ci].pts, n = pts.length, inBox = v => { const p = pts[v]; return p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3]; };
+    const walk = dir => {   // dir 1: a.si, a.si+1 ... b.si-1;  dir -1: a.si-1 ... b.si
+      const out = [];
+      let v = dir > 0 ? a.si : (a.si - 1 + n) % n;
+      const stop = dir > 0 ? b.si : (b.si - 1 + n) % n;
+      for (let k=0; k<n && v !== stop; k++){ if (!inBox(v) || out.length > 400) return null; out.push(v); v = (v + dir + n) % n; }
+      return out;
+    };
+    const f = walk(1), r = walk(-1), best = f && r ? (f.length <= r.length ? f : r) : f || r;
+    return best ? best.map(v => cutVert(a.ci, v, i)) : [];
   };
   const idx = [], walls = [];
   for (let i=0;i<nr-1;i++) for (let j=0;j<nv-1;j++){
@@ -1959,8 +2054,24 @@ function buildCutSolid(G, S, rows, C){
         if (ia && ib) walls.push([a, b]); else if (ia) walls.push([a, cross(a, b)]); else if (ib) walls.push([cross(b, a), b]);
       }
     }
-    for (let m=1;m<poly.length-1;m++) idx.push(poly[0], poly[m+1], poly[m]);
-    for (let m=0;m<poly.length;m++) if (kind[m] === 1) walls.push([poly[m], poly[(m+1) % poly.length]]);   // along the cut
+    // Follow the cut-out's own curve through the cell between where it leaves and comes back in.
+    let curved = false;
+    if (kind.includes(1)) {
+      const e = 0.002, bx = [Infinity, Infinity, -Infinity, -Infinity];
+      c.forEach(v => { bx[0] = Math.min(bx[0], prm[2*v]); bx[1] = Math.min(bx[1], prm[2*v+1]); bx[2] = Math.max(bx[2], prm[2*v]); bx[3] = Math.max(bx[3], prm[2*v+1]); });
+      bx[0] -= e; bx[1] -= e; bx[2] += e; bx[3] += e;
+      for (let m=poly.length-1; m>=0; m--){
+        if (kind[m] !== 1 || kind[(m+1) % poly.length] !== 2) continue;
+        const path = cutPath(poly[m], poly[(m+1) % poly.length], i, bx);
+        if (path.length) { poly.splice(m+1, 0, ...path); kind.splice(m+1, 0, ...path.map(() => 3)); curved = true; }
+      }
+    }
+    if (curved) {   // may no longer be convex: ear-clip it, keeping the same facing as the fan below
+      const v2 = poly.map(v => new THREE.Vector2(prm[2*v], prm[2*v+1]));
+      let ar = 0; v2.forEach((q, k) => { const r = v2[(k+1) % v2.length]; ar += q.x*r.y - r.x*q.y; });
+      earClip(v2, ar).forEach(([x, y, z]) => { if (ar > 0) idx.push(poly[x], poly[z], poly[y]); else idx.push(poly[x], poly[y], poly[z]); });
+    } else for (let m=1;m<poly.length-1;m++) idx.push(poly[0], poly[m+1], poly[m]);
+    for (let m=0;m<poly.length;m++) if (kind[m] === 1 || kind[m] === 3) walls.push([poly[m], poly[(m+1) % poly.length]]);   // along the cut
   }
   addMesh(T, flipIdx(idx), UV, mats.top);   // facing up, so the solid is closed and outward
   addMesh(B, idx, UV, mats.bottom);
