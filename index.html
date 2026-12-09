@@ -267,6 +267,7 @@ body.comparing .cmp-legend{display:block}
 .lib-btn.primary:hover{background:#5683c4}
 .lib-btn.danger{background:#7a2e2e;color:#fff}
 .lib-note{margin:0;font-size:11px;color:var(--muted);min-height:1em}
+.more-ver{color:var(--muted);font-size:11.5px}
 .lib-disk{font-size:11px;color:var(--muted);align-self:center}
 .lib-list-h{font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 .lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -675,7 +676,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
     <aside aria-label="More" id="panel-more">
       <h2>More</h2>
       <div class="more">
-        <p class="more-note more-about"><b>shapeGOAT 2026</b><br>Free skateboard designer tool<br><br>Suggestions, comments and what not, don't hesitate:<br><a href="mailto:contact@shapegoat.eu" target="_blank" rel="noopener">contact@shapegoat.eu</a><br><br>Hope you find the tool useful<br><br>Thanks to Benjamin Schmidt for naming the app</p>
+        <p class="more-note more-about"><b>shapeGOAT 2026</b><br>Free skateboard designer tool<br><span class="more-ver" id="appVer"></span><br><br>Suggestions, comments and what not, don't hesitate:<br><a href="mailto:contact@shapegoat.eu" target="_blank" rel="noopener">contact@shapegoat.eu</a><br><br>Hope you find the tool useful<br><br>Thanks to Benjamin Schmidt for naming the app</p>
         <p class="more-note" id="moreInstall" hidden></p>
         <div class="more-row"><span>Layout<small>Auto uses Tablet on touch screens</small></span>
           <span class="unit-seg" role="group" aria-label="Layout" id="layoutSeg"><button type="button" data-l="auto">Auto</button><button type="button" data-l="tablet">Tablet</button><button type="button" data-l="desktop">Desktop</button></span></div>
@@ -751,11 +752,15 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 (() => {
   const SPLASH_UPDATED = '2026-12-09';
   const SPLASH_NEW = 'New: when you compare boards, Design Your Board shows the compared board’s values in orange next to yours.';
+  // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
+  const APP_VERSION = '1.3';
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
+  document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
   const KEY = 'deckshaper-splash-seen', el = document.getElementById('splash');
   let seen = null; try { seen = localStorage.getItem(KEY); } catch (e) {}
   if (seen && seen >= SPLASH_UPDATED) return;
-  const [y, m, d] = SPLASH_UPDATED.split('-').map(Number);
-  document.getElementById('splashDate').textContent = d + ' ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1] + ' ' + y;
+  document.getElementById('splashDate').textContent = when + ' · version ' + APP_VERSION;
   const nw = document.getElementById('splashNew'); if (SPLASH_NEW) nw.textContent = SPLASH_NEW; else nw.remove();
   const close = () => { el.hidden = true; try { localStorage.setItem(KEY, SPLASH_UPDATED); } catch (e) {} document.removeEventListener('keydown', key, true); };
   const key = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); } };
