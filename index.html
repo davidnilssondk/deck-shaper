@@ -201,7 +201,8 @@ body.scrubbing, body.scrubbing *{cursor:ew-resize !important;user-select:none}
 /* Compare: the compared board's value sits between the name and the field */
 .opt .cmpv{display:none}
 body.comparing .opt{grid-template-columns:minmax(0,1fr) 62px 110px}
-body.comparing .opt:has(select){grid-template-columns:minmax(0,1fr) 62px minmax(96px,170px)}
+/* dropdowns keep their full width; the compared choice gets its own line under the field, written out in full */
+body.comparing .opt:has(select) .cmpv{grid-column:1 / -1;grid-row:2;max-width:none;font-size:11.5px;margin-top:-2px}
 body.comparing .opt .cmpv{display:block;grid-column:2;grid-row:1;justify-self:end;font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;color:#ff9a3c;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62px;cursor:pointer;padding:2px 3px;border-radius:3px}
 body.comparing .opt .cmpv.diff{opacity:1}
 body.comparing .opt .cmpv:hover{background:#3a2a1a}
