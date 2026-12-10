@@ -390,7 +390,7 @@ body:not(.fb-mode) .fb-only{display:none}
 .viewbtns button[data-v=grid][aria-pressed=false]{color:#8a8a8a;text-decoration:line-through}
 .viewbtns button[data-v=measure][aria-pressed=true]{background:var(--select);border-color:var(--select);color:#fff}
 .vb-col{display:flex;flex-direction:column;gap:3px}
-.viewbtns button[data-v=dyb][aria-pressed=true],.viewbtns button[data-v^=dybO][aria-pressed=true],.viewbtns button[data-v^=dybP][aria-pressed=true]{background:#2fa856;border-color:#2fa856;color:#fff}
+.viewbtns button[data-v=dyb][aria-pressed=true]{background:#2fa856;border-color:#2fa856;color:#fff}
 /* DYB: drag handles on the 3D board. Each sits on its spot of the board, with a stem up to a round grip. */
 .dyb-h{position:absolute;left:0;top:0;width:0;height:0;z-index:3}
 .dyb-h::after{content:'';position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#3ddc6a;pointer-events:none}
@@ -697,6 +697,8 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
         <p class="more-note" id="moreInstall" hidden></p>
         <div class="more-row"><span>Layout<small>Auto uses Tablet on touch screens</small></span>
           <span class="unit-seg" role="group" aria-label="Layout" id="layoutSeg"><button type="button" data-l="auto">Auto</button><button type="button" data-l="tablet">Tablet</button><button type="button" data-l="desktop">Desktop</button></span></div>
+        <div class="more-row"><span>Beta<small>Try new tools that are still being worked on, like DYB in the 3D view</small></span>
+          <span class="unit-seg" role="group" aria-label="Beta" id="betaSeg"><button type="button" data-b="off">Off</button><button type="button" data-b="on">On</button></span></div>
       </div>
     </aside>
     <aside aria-label="Export template" id="panel-export">
@@ -728,7 +730,7 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
       </section>
       <section class="sheet" id="sheet-3d">
         <div class="sheet-h" title="Drag to move this view"><h3><span class="grip" aria-hidden="true">⋮⋮</span>3D preview</h3><span class="note" id="note3d"></span></div>
-        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button><button type="button" data-v="straight" aria-pressed="false" hidden title="Straight ruler: drag between two points to measure the straight distance through the air, above the board. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Straight</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button><span class="vb-col"><button type="button" data-v="dyb" aria-pressed="false" title="DYB, Design Your Board on the board: drag the green handles to change the board right in the 3D view">DYB</button><button type="button" data-v="dybOutline" aria-pressed="false" hidden title="Handles for the outline: width, lengths, wheelbase, taper and roundness (best seen from the top)">Outline</button><button type="button" data-v="dybProfile" aria-pressed="false" hidden title="Handles for the profile: kicks, bends, flat before kick and concave (best seen from the side)">Profile</button></span></div></div>
+        <div class="three"><canvas id="c3d" aria-label="3D model of the deck"></canvas><svg class="ruler-svg" id="rulerSvg" aria-hidden="true"></svg><span class="end-lbl" id="lblN" hidden>NOSE</span><span class="end-lbl tail" id="lblT" hidden>TAIL</span><span class="hint3d"><span class="m">Drag to rotate (hold Alt to snap) · middle-drag to pan · scroll to zoom · double-click to recentre · click the cube to snap the view</span><span class="t">One finger rotates · two fingers pinch to zoom and drag to pan · double-tap to recentre</span></span><div class="vcube" id="viewCube" title="Click a face, edge or corner to see the board from there · drag to rotate"><div class="vc-cube" id="vcCube"></div></div><div class="viewbtns" id="viewBtns" role="group" aria-label="Camera views"><button type="button" data-v="fit" title="Recentre and fit the model">Fit</button><span class="vb-col"><button type="button" data-v="measure" aria-pressed="false" title="Show the board's measurements in 3D">Measure</button><button type="button" data-v="ruler" aria-pressed="false" hidden title="Ruler: drag along the board to measure between two points. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Ruler</button><button type="button" data-v="straight" aria-pressed="false" hidden title="Straight ruler: drag between two points to measure the straight distance through the air, above the board. The ends snap to the middle of the nose, tail and truck holes, the board's edges and other lines (hold Ctrl to place freely). Double-click a line to remove it.">Straight</button></span><button type="button" data-v="grid" aria-pressed="true" title="Show or hide the floor grid">Grid</button><button type="button" data-v="dyb" aria-pressed="false" hidden title="DYB, Design Your Board on the board: drag the green handles to change the board right in the 3D view">DYB</button></div></div>
       </section>
     </div>
   </div>
@@ -768,9 +770,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-10';
-  const SPLASH_NEW = 'New: DYB handles come in two groups, Outline and Profile, so the 3D view stays clear.';
+  const SPLASH_NEW = 'New: a Beta switch under ⋯ More. Turn it on to try DYB, green handles you drag on the 3D board.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.4.3';
+  const APP_VERSION = '1.4.4';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -1675,7 +1677,7 @@ function init3D(){
   try { floor.visible = localStorage.getItem('deckshaper-grid') !== '0'; } catch (e) {}
   const gb = document.querySelector('#viewBtns [data-v=grid]'); if (gb) gb.setAttribute('aria-pressed', String(floor.visible));
   const mb = document.querySelector('#viewBtns [data-v=measure]'); if (mb) mb.setAttribute('aria-pressed', String(measureOn));
-  dybButtons();
+  const db = document.querySelector('#viewBtns [data-v=dyb]'); if (db) db.setAttribute('aria-pressed', String(dybOn));
   setRuler(false);
   const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
   mats = {
@@ -1873,8 +1875,7 @@ function init3D(){
     const noseSide = ends && ends.N.x < 0 ? -1 : 1;
     if (v === 'fit') { stopGlide(); recentre(); lastView = null; return; }
     if (v === 'grid') { setGrid(!floor.visible); return; }
-    if (v === 'dyb') { dybOn = !dybOn; try { localStorage.setItem('deckshaper-dyb', dybOn ? '1' : '0'); } catch (e) {} dybButtons(); render(); return; }
-    if (v === 'dybOutline' || v === 'dybProfile') { dybGroup = v === 'dybProfile' ? 'p' : 'o'; try { localStorage.setItem('deckshaper-dyb-group', dybGroup); } catch (e) {} dybButtons(); render(); return; }
+    if (v === 'dyb') { dybOn = !dybOn; b.setAttribute('aria-pressed', String(dybOn)); try { localStorage.setItem('deckshaper-dyb', dybOn ? '1' : '0'); } catch (e) {} render(); return; }
     if (v === 'measure') { measureOn = !measureOn; b.setAttribute('aria-pressed', String(measureOn)); try { localStorage.setItem('deckshaper-measure', measureOn ? '1' : '0'); } catch (e) {} setRuler(rulerOn); update(); return; }
     if (v === 'ruler' || v === 'straight') { const st = v === 'straight'; setRuler(!(rulerOn && rulerStraight === st), st); render(); return; }
     if (v === 'top' || v === 'bottom') {
@@ -2767,26 +2768,30 @@ function updateViewCube(){
 }
 /* DYB (Design Your Board, on the board): green handles on the 3D board. Drag a grip up or down and the
    setting changes as if you typed it in the Design panel (undo, units and limits all the same). */
-let dybOn = false, dybAnch = null, dybEls = null, dybDrag = null, dybGroup = 'o';   // o: outline handles, p: profile handles
-try { dybOn = localStorage.getItem('deckshaper-dyb') === '1'; dybGroup = localStorage.getItem('deckshaper-dyb-group') === 'p' ? 'p' : 'o'; } catch (e) {}
-function dybButtons(){
-  const set = (v, on, show) => { const b = document.querySelector(`#viewBtns [data-v=${v}]`); if (b) { b.setAttribute('aria-pressed', String(on)); if (show !== undefined) b.hidden = !show; } };
-  set('dyb', dybOn); set('dybOutline', dybGroup === 'o', dybOn); set('dybProfile', dybGroup === 'p', dybOn);
+let dybOn = false, dybAnch = null, dybEls = null, dybDrag = null;
+let betaOn = false;   // Beta (under More): shows tools still being tried out, like DYB
+try { dybOn = localStorage.getItem('deckshaper-dyb') === '1'; betaOn = localStorage.getItem('deckshaper-beta') === '1'; } catch (e) {}
+function setBeta(on){
+  betaOn = !!on; try { localStorage.setItem('deckshaper-beta', betaOn ? '1' : '0'); } catch (e) {}
+  document.querySelectorAll('#betaSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.b === 'on') === betaOn)));
+  const db = document.querySelector('#viewBtns [data-v=dyb]'); if (db) db.hidden = !betaOn;
 }
+document.getElementById('betaSeg').addEventListener('click', e => { const b = e.target.closest('button[data-b]'); if (!b) return; setBeta(b.dataset.b === 'on'); render(); });
+setBeta(betaOn);
 // Each handle: the setting, its name, and how a drag changes it. 'follow': the grip moves along the board
 // in a direction and the value follows the pointer (gain: how much the value changes per inch the spot
 // moves). 'rate': drag up or down, value change per pixel.
 const DYB = [
-  {k: 'width', name: 'Width', follow: 2, g: 'o'},
-  {k: 'wheelbase', name: 'Wheelbase', follow: 2, g: 'o'},
-  {k: 'kickGap', name: 'Flat Before Kick', follow: 1, g: 'p'},
-  {k: 'concave', name: 'Concave', rate: 0.002, g: 'p'},
+  {k: 'width', name: 'Width', follow: 2},
+  {k: 'wheelbase', name: 'Wheelbase', follow: 2},
+  {k: 'kickGap', name: 'Flat Before Kick', follow: 1},
+  {k: 'concave', name: 'Concave', rate: 0.002},
   ...['nose', 'tail'].flatMap(e => { const E = e[0].toUpperCase() + e.slice(1); return [
-    {k: e, name: E + ' Length', follow: 1, g: 'o'},
-    {k: e + 'Kick', name: E + ' Kick', rate: 0.12, g: 'p'},
-    {k: e + 'Radius', name: E + ' Bend', rate: 0.02, g: 'p'},
-    {k: e + 'Taper', name: E + ' Taper', follow: 1, g: 'o'},
-    {k: e + 'Shape', name: E + ' Roundness', rate: 0.15, g: 'o'}]; })];
+    {k: e, name: E + ' Length', follow: 1},
+    {k: e + 'Kick', name: E + ' Kick', rate: 0.12},
+    {k: e + 'Radius', name: E + ' Bend', rate: 0.02},
+    {k: e + 'Taper', name: E + ' Taper', follow: 1},
+    {k: e + 'Shape', name: E + ' Roundness', rate: 0.15}]; })];
 // Where each handle sits on the board, and which way its spot moves as the value grows (world x along the
 // board towards the nose, y up, z across). Rail spots come in pairs: the one on the side facing you is used.
 function dybSpots(G){
@@ -2823,7 +2828,7 @@ function dybScreen(spot){   // the spot on screen, and the screen direction (uni
 }
 function drawDyb(){
   if (!dybEls) {
-    if (!dybOn) return;
+    if (!dybOn || !betaOn) return;
     const wrap = $('c3d').parentElement; dybEls = {};
     DYB.forEach(d => {
       const el = document.createElement('div'); el.className = 'dyb-h'; el.hidden = true;
@@ -2835,9 +2840,8 @@ function drawDyb(){
       wrap.appendChild(el); dybEls[d.k] = el;
     });
   }
-  const placed = [];
   DYB.forEach(d => {
-    const el = dybEls[d.k], inp = $(d.k), spots = dybOn && d.g === dybGroup && dybAnch && dybAnch[d.k];
+    const el = dybEls[d.k], inp = $(d.k), spots = dybOn && betaOn && dybAnch && dybAnch[d.k];
     if (!spots || !inp || inp.disabled) { el.hidden = true; return; }
     let spot = spots[0];
     if (spots.length > 1) { let bd = Infinity; spots.forEach(q => { const dd = new THREE.Vector3(...q.p).distanceTo(camera.position); if (dd < bd) { bd = dd; spot = q; } }); }
@@ -2848,13 +2852,7 @@ function drawDyb(){
     const gx = ux*STEM, gy = uy*STEM;
     const stem = el.querySelector('.dyb-stem'); stem.style.width = STEM + 'px'; stem.style.transform = `rotate(${Math.atan2(uy, ux)}rad)`;
     const grip = el.querySelector('.dyb-grip'); grip.style.left = (gx - 9) + 'px'; grip.style.top = (gy - 9) + 'px';
-    const nm = el.querySelector('.dyb-name'); nm.style.left = gx + 'px';
-    if (!el.hidden) {   // lift the name above any name already placed on top of it
-      const w2 = (nm.offsetWidth || 60)/2 + 2, cx = S.a.x + gx; let yb = S.a.y + gy - 11, k = 0;
-      while (k++ < 6 && placed.some(r => cx - w2 < r[2] && cx + w2 > r[0] && yb - 15 < r[3] && yb > r[1])) yb -= 15;
-      placed.push([cx - w2, yb - 15, cx + w2, yb]);
-      nm.style.top = (yb - S.a.y) + 'px';
-    }
+    const nm = el.querySelector('.dyb-name'); nm.style.left = gx + 'px'; nm.style.top = (gy - 11) + 'px';
     const lbl = el.querySelector('.dyb-lbl');
     lbl.style.left = (gx + (ux < -0.3 ? -12 : 12)) + 'px'; lbl.style.top = (gy - 8) + 'px';
     lbl.style.transform = ux < -0.3 ? 'translateX(-100%)' : '';
