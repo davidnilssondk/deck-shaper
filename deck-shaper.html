@@ -198,11 +198,6 @@ body.scrubbing, body.scrubbing *{cursor:ew-resize !important;user-select:none}
 .opt input[type=checkbox]{width:15px;height:15px;accent-color:var(--select)}
 /* A little room and a faint line between groups of settings */
 .opt.opt-group{margin-top:8px;padding-top:8px;border-top:1px solid #3a3a3a}
-/* Simple / Advanced: Simple hides the fine-tuning rows; their values stay as they are */
-.dmode{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 10px 6px}
-.dmode small{display:block;color:var(--muted);font-size:11px}
-body.dsimple .opt.adv{display:none}
-body.dsimple .opt.adv.opt-group + .opt{margin-top:8px;padding-top:8px;border-top:1px solid #3a3a3a}
 /* Compare: the compared board's value sits between the name and the field */
 .opt .cmpv{display:none}
 body.comparing .opt{grid-template-columns:minmax(0,1fr) 62px 110px}
@@ -551,7 +546,6 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
     <div class="sidecol" id="sidecol">
     <aside aria-label="Board options" id="panel-design">
       <h2>Design Your Board</h2>
-      <div class="dmode"><span>Settings<small id="dmodeNote"></small></span><span class="unit-seg" role="group" aria-label="Settings shown" id="dmodeSeg"><button type="button" data-m="simple" title="The settings that shape the board you see">Simple</button><button type="button" data-m="adv" title="Every setting, including fine-tuning of the concave, kicks, cut-outs, template and molds">Advanced</button></span></div>
       <p class="cmp-legend" id="cmpLegend"></p>
       <p class="blen">Board Length: <b id="blen"></b>
         <small>(To change this, update wheelbase, nose length, and tail length.)</small></p>
@@ -776,9 +770,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-10';
-  const SPLASH_NEW = 'New: Simple and Advanced settings in Design Your Board. Simple shows what shapes the board; Advanced adds all the fine-tuning.';
+  const SPLASH_NEW = 'New: a Beta switch under ⋯ More. Turn it on to try DYB, green handles you drag on the 3D board.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.5';
+  const APP_VERSION = '1.5.1';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -2775,25 +2769,6 @@ function updateViewCube(){
 /* DYB (Design Your Board, on the board): green handles on the 3D board. Drag a grip up or down and the
    setting changes as if you typed it in the Design panel (undo, units and limits all the same). */
 let dybOn = false, dybAnch = null, dybEls = null, dybDrag = null;
-// Simple / Advanced settings. Like sk8cad's simple mode, Simple shows what shapes the board you see and
-// hides the fine-tuning; hidden settings keep their values, so a board looks the same in both.
-const ADV_KEYS = ['thickness', 'tubConcave', 'flatWidth', 'tubRadius', 'transition', 'kickGap', 'progressive',
-  ...['nose', 'tail'].flatMap(e => [e + 'Radius', 'ult' + e[0].toUpperCase() + e.slice(1), e + 'Height', e + 'Ctrl',
-    e + 'BaseDrop', e + 'AddAngle', e + 'AddRadius', e + 'AddUlt', e + 'AddHeight', e + 'AddCtrl']),
-  'kcRes', 'contourRes', 'cutSmooth', 'cutLazy', 'cutLazyR', 'templateThk', 'templateRes',
-  'moldHoles', 'mholeDia', 'mholeLen', 'mholeWid', 'notches', 'notchDia', 'keys', 'keyHeight',
-  'pins', 'pinDia', 'pinHeight', 'bolts', 'boltSize', 'clearance', 'modelRes'];
-let advMode = false;
-try { advMode = localStorage.getItem('deckshaper-mode') === 'adv'; } catch (e) {}
-ADV_KEYS.forEach(k => { const r = $(k) && $(k).closest('.opt'); if (r) r.classList.add('adv'); });
-function setMode(adv){
-  advMode = !!adv; try { localStorage.setItem('deckshaper-mode', advMode ? 'adv' : 'simple'); } catch (e) {}
-  document.body.classList.toggle('dsimple', !advMode);
-  document.querySelectorAll('#dmodeSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === 'adv') === advMode)));
-  $('dmodeNote').textContent = advMode ? 'All settings' : ADV_KEYS.length + ' fine-tuning settings hidden';
-}
-$('dmodeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; setMode(b.dataset.m === 'adv'); render(); });
-setMode(advMode);
 let betaOn = false;   // Beta (under More): shows tools still being tried out, like DYB
 try { dybOn = localStorage.getItem('deckshaper-dyb') === '1'; betaOn = localStorage.getItem('deckshaper-beta') === '1'; } catch (e) {}
 function setBeta(on){
@@ -2866,7 +2841,7 @@ function drawDyb(){
     });
   }
   DYB.forEach(d => {
-    const el = dybEls[d.k], inp = $(d.k), spots = dybOn && betaOn && (advMode || !ADV_KEYS.includes(d.k)) && dybAnch && dybAnch[d.k];
+    const el = dybEls[d.k], inp = $(d.k), spots = dybOn && betaOn && dybAnch && dybAnch[d.k];
     if (!spots || !inp || inp.disabled) { el.hidden = true; return; }
     let spot = spots[0];
     if (spots.length > 1) { let bd = Infinity; spots.forEach(q => { const dd = new THREE.Vector3(...q.p).distanceTo(camera.position); if (dd < bd) { bd = dd; spot = q; } }); }
