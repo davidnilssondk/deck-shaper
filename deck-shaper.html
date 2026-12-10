@@ -751,10 +751,10 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 </div>
 <script>
 (() => {
-  const SPLASH_UPDATED = '2026-12-09';
-  const SPLASH_NEW = 'New: Cut Smoothing (under Cut-outs) takes the wobbles out of drawn cut-outs, and their edges now shade smoothly in 3D.';
+  const SPLASH_UPDATED = '2026-12-10';
+  const SPLASH_NEW = 'New: changing the truck hole pattern only moves the holes: the board keeps its size and shape.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.3.2';
+  const APP_VERSION = '1.3.3';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -832,6 +832,7 @@ const moldSize = (p, boardLen) => p.moldMatch
    8 units). The limits, drag steps, margins and text sizes made for decks then suit fingerboards too.
    Everything is shown and exported in real millimetres. */
 const FB_MM = 4;
+const F_OLD_EXTRA = 0.375;   // old-school outer holes sit this much further out than new-school ones (2 1/2" vs 2 1/8")
 const isFB = p => (p || P).boardType === 'fb';
 const mmPerUnit = p => isFB(p) ? FB_MM : 25.4;
 // Fingerboard truck hole patterns, in mm: along the board × across, and the hole size.
@@ -983,8 +984,10 @@ function geom(src){
     Object.assign(F, {holeLong: h.long/FB_MM, holeLongOld: h.long/FB_MM, holeWide: h.wide/FB_MM, holeDia: FB_HOLE_DIA/FB_MM});
   } else Object.assign(F, {holeLong: 2.125, holeLongOld: 2.5, holeWide: 1.625, holeDia: 7/32});
   // Base pattern on both trucks; "dual" adds an old-school outer row on the nose truck, sharing its inner row.
-  // Nose and tail lengths are measured from the base pattern's outer holes.
-  const dual = P.holePattern === 'dual', hp = P.holePattern === 'old' ? F.holeLongOld : F.holeLong;
+  // The hole pattern only says where the holes are drilled: the board itself is the same for every pattern.
+  // It is laid out with new-school spacing (hg): Nose and Tail Length are measured from where new-school
+  // outer holes are, and the wheelbase is between the inner holes, which every pattern shares.
+  const dual = P.holePattern === 'dual', hp = P.holePattern === 'old' ? F.holeLongOld : F.holeLong, hg = F.holeLong;
   // Nose and tail lengths are measured from above (horizontally), as they would be on a finished deck
   // lying on a table. The flat cut blank is longer, because the kicks are tilted. For each end, work
   // out the surface length that projects to the requested horizontal length: Kick Gap of flat, a circular
@@ -996,9 +999,8 @@ function geom(src){
     const hb = R*Math.sin(t);
     return H <= hb ? R*Math.asin(H/R) : R*t + (H - hb)/Math.cos(t);
   };
-  const extraN = dual ? F.holeLongOld - F.holeLong : 0;
   const hw0 = P.width/2, WB = P.wheelbase;
-  const boardLen = P.tail + 2*hp + WB + P.nose;     // finished board length, seen from above
+  const boardLen = P.tail + 2*hg + WB + P.nose;     // finished board length, seen from above
   const molds = moldSize(P, boardLen);
   // Progressive kick: one smooth curve per end, laid out like a mold's kick. It starts flat at the kick
   // start and runs to the END OF THE MOLD, where it reaches Nose/Tail Height (Mold) at the Ult. angle.
@@ -1028,15 +1030,16 @@ function geom(src){
   };
   // Horizontal run from each kick start to the board's tip, and on to the end of the mold (the mold
   // reaches equally far past both tips).
-  const runN = Math.max(0.05, P.nose - extraN - P.kickGap), runT = Math.max(0.05, P.tail - P.kickGap);
+  const runN = Math.max(0.05, P.nose - P.kickGap), runT = Math.max(0.05, P.tail - P.kickGap);
   const pastTip = Math.max(0, (molds.L - boardLen)/2);
   const bzN = P.progressive ? bezKick(runN + pastTip, P.noseHeight, P.ultNose, P.noseCtrl) : null;
   const bzT = P.progressive ? bezKick(runT + pastTip, P.tailHeight, P.ultTail, P.tailCtrl) : null;
-  const N = extraN + P.kickGap + (bzN ? bzN.sAt(runN) : kickFlat(runN, P.noseRadius, tN));
+  const N = P.kickGap + (bzN ? bzN.sAt(runN) : kickFlat(runN, P.noseRadius, tN));
   const T = P.kickGap + (bzT ? bzT.sAt(runT) : kickFlat(runT, P.tailRadius, tT));
-  const L = T + 2*hp + WB + N;                       // flat blank length
-  const sTo = T, sTi = T+hp, sNi = T+hp+WB, sNo = T+2*hp+WB, s0 = (sTi+sNi)/2;
-  const sNoOld = sNi + F.holeLongOld, sNoMax = dual ? sNoOld : sNo;
+  const L = T + 2*hg + WB + N;                       // flat blank length
+  const sTi = T+hg, sNi = T+hg+WB, s0 = (sTi+sNi)/2;  // inner holes
+  const sTo = sTi - hp, sNo = sNi + hp, sNoOld = sNi + F.holeLongOld;   // outer holes of the chosen pattern
+  const kT = T, kN = T + 2*hg + WB;                   // where the flat before the kicks is measured from
 
   // Outline seen from above: straight sides, then from each Taper Point a smooth curve to the centre of
   // the tip. Shape (50-100) sets how full the tip is: the curve leaves the side with a handle Shape% of
@@ -1072,7 +1075,7 @@ function geom(src){
   // Kicks: flat for Kick Gap past the outer holes, then a circular bend of the chosen radius until the
   // kick angle is reached, then straight to the tip. Along the surface, a circular bend means the angle
   // grows linearly with distance, so the bend's length is radius x angle (capped to fit the nose/tail).
-  const sNk = Math.min(sNoMax + P.kickGap, L - 0.01), sTk = Math.max(sTo - P.kickGap, 0.01);
+  const sNk = Math.min(kN + P.kickGap, L - 0.01), sTk = Math.max(kT - P.kickGap, 0.01);
   const blN = Math.max(1e-3, Math.min(P.noseRadius*tN, L - sNk)), blT = Math.max(1e-3, Math.min(P.tailRadius*tT, sTk));
   const ang = s => s > sNk ? (bzN ? bzN.ang(s - sNk) : tN*Math.min(1,(s-sNk)/blN))
                  : s < sTk ? -(bzT ? bzT.ang(sTk - s) : tT*Math.min(1,(sTk-s)/blT)) : 0;
@@ -1191,7 +1194,7 @@ function geom(src){
   }
   const holes = [];
   [sTo,sTi,sNi,sNo].concat(dual ? [sNoOld] : []).forEach(s => [-1,1].forEach(k => holes.push({s, y:k*F.holeWide/2})));
-  return {P, F, L, boardLen, hw0, dual, hp, sNoOld, sTo, sTi, sNi, sNo, s0, sNk, sTk, pts, prof, conc, surf, holes, molds,
+  return {P, F, L, boardLen, hw0, dual, hp, sNoOld, sTo, sTi, sNi, sNo, s0, kT, kN, sNk, sTk, pts, prof, conc, surf, holes, molds,
     noseRise: prof(L).z, tailRise: prof(0).z, projLen: prof(L).x - prof(0).x};
 }
 
@@ -1534,9 +1537,9 @@ function renderPlan(G, G2){
   const yT = -hw-0.85;
   // The plan is the flat cut blank, so these are flat (unbent) lengths; nose/tail are longer than the
   // finished-board values because the kicks get bent up.
-  s += dimH(-o, G.sTo-o, yT, fmt(G.sTo, 2) + ' flat', -0.9);
+  s += dimH(-o, G.kT-o, yT, fmt(G.kT, 2) + ' flat', -0.9);
   s += dimH(G.sTi-o, G.sNi-o, yT, 'WB ' + fmt(P.wheelbase), -0.9);
-  s += dimH(G.sNo-o, L-o, yT, fmt(L - G.sNo, 2) + ' flat', -0.9);
+  s += dimH(G.kN-o, L-o, yT, fmt(L - G.kN, 2) + ' flat', -0.9);
   // Flat Before Kick: from the outer truck holes to where each kick starts bending (the dashed lines)
   const yK = hw + 0.95;
   s += dimH(G.sTk-o, G.sTk + P.kickGap - o, yK, fmt(P.kickGap) + ' before kick', 0.9);
@@ -2145,7 +2148,7 @@ function addMeasure3D(G, flatY, cmp){
   const seg = (a, b) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z);
   const lbl = (v, text) => measLabels.push({v, text, cmp});
   const dimX = (x1, x2, z, text, at) => { seg(V(x1, y, z), V(x2, y, z)); seg(V(x1, y, z-k), V(x1, y, z+k)); seg(V(x2, y, z-k), V(x2, y, z+k)); lbl(V(x1 + (x2 - x1)*(at || 0.5), y, z), text); };
-  const xT = X(0), xTo = X(G.sTo), xTi = X(G.sTi), xNi = X(G.sNi), xNo = X(G.sNo), xN = X(G.L);
+  const xT = X(0), xTo = X(G.kT), xTi = X(G.sTi), xNi = X(G.sNi), xNo = X(G.kN), xN = X(G.L);   // nose/tail from the new-school outer hole line
   const zA = hw + 1.2, zB = hw + 3.0;
   [xTo, xTi, xNi, xNo].forEach(x => seg(V(x, y, hw + 0.2), V(x, y, zA + 0.25)));
   [xT, xN].forEach(x => seg(V(x, y, 0.4), V(x, y, zB + 0.25)));
@@ -3698,7 +3701,7 @@ const STARTERS = [
   {id: 'st-sk-mini', type: 'skate', name: 'Mini Cruiser', about: 'Short and narrow, with a flat nose and a kicked tail. From the sk8cad shape library.',
     d: {width: 7, wheelbase: 12, nose: 3, tail: 5, concave: 0.2, tubConcave: true, flatWidth: 2.25, tubRadius: 12, transition: 4, kickGap: 0.875, noseKick: 0, tailKick: 20, noseRadius: 4, tailRadius: 4, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: false, noseBaseDrop: 0.0625, noseAddAngle: 0.5, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.0625, tailAddAngle: 0.5, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 10, tailTaper: 12.75, noseShape: 72, tailShape: 70, thickness: 0.4375}},
   {id: 'st-sk-oldschool', type: 'skate', name: 'Old School', about: 'Wide old-school shape with old-school truck holes. From the sk8cad shape library.',
-    d: {width: 10, wheelbase: 15.5, nose: 5, tail: 6.5, concave: 0.2, tubConcave: true, flatWidth: 3, tubRadius: 12, transition: 18, kickGap: 1, noseKick: 0, tailKick: 18, noseRadius: 4, tailRadius: 7, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: false, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 16, noseShape: 70, tailShape: 70, thickness: 0.4375, holePattern: 'old'}},
+    d: {width: 10, wheelbase: 15.5, nose: 5.375, tail: 6.875, concave: 0.2, tubConcave: true, flatWidth: 3, tubRadius: 12, transition: 18, kickGap: 1, noseKick: 0, tailKick: 18, noseRadius: 4, tailRadius: 7, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: false, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 0.5, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 0.5, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 12, tailTaper: 16, noseShape: 70, tailShape: 70, thickness: 0.4375, holePattern: 'old'}},
   // Boards shared by riders (show: true keeps them in the Library while the older shapes are hidden)
   {id: 'st-sk-septoi', type: 'skate', show: true, name: 'Septoi board#1', about: 'Twin tail with notched ends. COHARE skateboards.',
     d: {width: 8.6, wheelbase: 14.5, nose: 6.7, tail: 6.6, concave: 0.4, tubConcave: true, flatWidth: 2, tubRadius: 9, transition: 4, kickGap: 1, noseKick: 20, tailKick: 19, noseRadius: 4, tailRadius: 4, progressive: false, ultNose: 25, ultTail: 24, noseHeight: 2.5, tailHeight: 2.25, noseCtrl: 0.1, tailCtrl: 0.2, concaveInKicks: true, noseBaseDrop: 0.125, noseAddAngle: 1, noseAddRadius: 1, noseAddUlt: 2, noseAddHeight: 0.2, noseAddCtrl: 0.05, tailBaseDrop: 0.125, tailAddAngle: 1, tailAddRadius: 1, tailAddUlt: 2, tailAddHeight: 0.2, tailAddCtrl: 0.05, noseTaper: 10, tailTaper: 9, noseShape: 85, tailShape: 92, thickness: 0.4375, holePattern: 'new', notched: true, noseNotchAt: 1.45, noseNotchIn: 2, noseTipW: 3.3, tailNotchAt: 0.95, tailNotchIn: 3, tailTipW: 2}},
@@ -4732,6 +4735,9 @@ function fromTxtDesign(o, fileName){
   const type = fb ? 'fb' : 'skate';
   // The truck hole length tells the pattern: 2.5" is old school, about 2 1/8" new school.
   const holes = fb ? 'fb75' : Math.abs(parseFloat(o.truck_hole_length) - 2.5) < 0.1 ? 'old' : 'new';
+  // Such files measure nose and tail from the old-school outer holes; ours from the new-school line,
+  // 3/8" further in, so the same board needs 3/8" more at each end.
+  if (holes === 'old') { if (isFinite(d.nose)) d.nose += F_OLD_EXTRA; if (isFinite(d.tail)) d.tail += F_OLD_EXTRA; }
   const design = designOf({...defaultsFor(type), ...d, boardType: type, holePattern: holes, moldMatch: true});
   const left = [['drop_deck', 'drop deck'], ['wheel_flares', 'wheel flares'], ['rocker', 'rocker']]
     .filter(([k]) => o[k] === true || o[k] === 'true').map(([, l]) => l);
