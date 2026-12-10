@@ -752,9 +752,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-10';
-  const SPLASH_NEW = 'New: changing the truck hole pattern only moves the holes: the board keeps its size and shape.';
+  const SPLASH_NEW = 'New: snapped 3D views (view cube, view buttons, Alt-snap) are orthographic, with no perspective.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.3.3';
+  const APP_VERSION = '1.3.4';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -1593,7 +1593,7 @@ let penSeen = false;
 addEventListener('pointerdown', e => { if (e.pointerType === 'pen') penSeen = true; }, true);
 const fingerOnly = e => e.pointerType === 'touch' && penSeen;   // cut-out drawing (see "Cut-out drawing" below)
 let pan3 = null, target3 = null, framedFor = null;
-let renderer, scene, camera, group, floor, gridMat = null, mats, holeGeo, ends = null, lookY = 0.8, rot = {x:0.5, y:-0.55}, dist = 1, frameL = 32;
+let renderer, scene, camera, pcam, ocam, orthoView = false, group, floor, gridMat = null, mats, holeGeo, ends = null, lookY = 0.8, rot = {x:0.5, y:-0.55}, dist = 1, frameL = 32;
 function init3D(){
   if (!window.THREE) { canvas.parentElement.querySelector('.hint3d').textContent = '3D preview needs the three.js library, which did not load.'; return; }
   renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, preserveDrawingBuffer:true});
@@ -1603,7 +1603,10 @@ function init3D(){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(32, 1, 0.1, 500);
+  // Two cameras: perspective while you orbit freely, orthographic (no perspective, sizes true everywhere)
+  // in every snapped view (view cube, view buttons, Alt-snap), like Blender. \`camera\` is the one in use.
+  camera = pcam = new THREE.PerspectiveCamera(32, 1, 0.1, 500);
+  ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   // Soft sky/ground fill, a low warm key that rakes across the deck to show concave, and a cool rim.
   scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3128, 0.55));
   const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(-10, 9, 6); scene.add(key);
@@ -1698,8 +1701,8 @@ function init3D(){
   let pinch = null, lastTap = null;
   const two = () => { const [a, b] = [...touches.values()]; return {x: (a.x + b.x)/2, y: (a.y + b.y)/2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))}; };
   const panBy = (dx, dy) => {   // move the look-at point in the camera's own right/up directions, so the model follows the pointer
-    const R = camera.position.distanceTo(target3);
-    const s = 2*R*Math.tan(camera.fov*Math.PI/360) / Math.max(1, canvas.clientHeight);
+    const R = pcam.position.distanceTo(target3);
+    const s = 2*R*Math.tan(pcam.fov*Math.PI/360) / Math.max(1, canvas.clientHeight);
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     pan3.addScaledVector(right, -dx*s).addScaledVector(up, dy*s);
@@ -1748,7 +1751,7 @@ function init3D(){
     else {
       const f = drag.free;
       if (drag.snapped && !e.altKey) { f.x = Math.max(-1.5, Math.min(1.5, rot.x)); f.y = rot.y; }   // carry on from the snapped view
-      drag.snapped = e.altKey;
+      drag.snapped = e.altKey; orthoView = e.altKey;   // Alt-snapped: orthographic; free orbit: perspective
       f.y += dx*0.008; f.x = Math.max(-1.5, Math.min(1.5, f.x + dy*0.008));
       const r = e.altKey ? snapRot(f) : f; rot.x = r.x; rot.y = r.y;
     }
@@ -1785,6 +1788,7 @@ function init3D(){
     const x0 = rot.x, y0 = rot.y, t0 = performance.now(), T = 260;
     const step = () => {
       const k = Math.min(1, (performance.now() - t0)/T), s = k*k*(3 - 2*k);
+      if (k >= 1) orthoView = true;   // arrived at a set view: orthographic
       rot.x = x0 + (x - x0)*s; rot.y = y0 + (y - y0)*s; render();
       glide = k < 1 ? requestAnimationFrame(step) : null;
     };
@@ -2713,7 +2717,7 @@ function resize(){
   const w = Math.round(r.width), h = Math.round(r.height);
   if (!w || !h || (w === lastW && h === lastH)) return;
   lastW = w; lastH = h;
-  renderer.setSize(w, h, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); render();
+  renderer.setSize(w, h, false); pcam.aspect = r.width / Math.max(1, r.height); pcam.updateProjectionMatrix(); render();
 }
 function setGrid(on){
   floor.visible = on;
@@ -2741,7 +2745,7 @@ function updateViewCube(){
   const ns = ends && ends.N.x < 0 ? -1 : 1, names = {'x+': ns > 0 ? 'NOSE' : 'TAIL', 'x-': ns > 0 ? 'TAIL' : 'NOSE', 'z+': ns > 0 ? 'RIGHT' : 'LEFT', 'z-': ns > 0 ? 'LEFT' : 'RIGHT'};
   c.querySelectorAll('span[data-lbl]').forEach(s => { const n = names[s.dataset.lbl] || s.dataset.lbl; if (s.textContent !== n) s.textContent = n; });
 }
-const camFit = () => frameL / (2*Math.tan(camera.fov*Math.PI/360)) / Math.min(1, camera.aspect) * 0.62 + frameL*0.2;
+const camFit = () => frameL / (2*Math.tan(pcam.fov*Math.PI/360)) / Math.min(1, pcam.aspect) * 0.62 + frameL*0.2;
 /* Fit: from the current viewing angle, centre whatever the 3D view shows (board, molds or template, with
    its measuring lines) and zoom so it just fills the view, with a small margin all round. */
 function fitToView(){
@@ -2757,20 +2761,20 @@ function fitToView(){
   if (!pts.length) return;
   const toCam = new THREE.Vector3(Math.sin(rot.y)*Math.cos(rot.x), Math.sin(rot.x), Math.cos(rot.y)*Math.cos(rot.x));
   const c0 = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
-  camera.position.copy(c0).add(toCam); camera.lookAt(c0); camera.updateMatrixWorld();
-  const r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), u = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-  const tv = Math.tan(camera.fov*Math.PI/360), th = tv*camera.aspect, m = 0.9;   // m: share of the view to fill
+  pcam.position.copy(c0).add(toCam); pcam.lookAt(c0); pcam.updateMatrixWorld();
+  const r = new THREE.Vector3().setFromMatrixColumn(pcam.matrixWorld, 0), u = new THREE.Vector3().setFromMatrixColumn(pcam.matrixWorld, 1);
+  const tv = Math.tan(pcam.fov*Math.PI/360), th = tv*pcam.aspect, m = 0.9;   // m: share of the view to fill
   // Centre on the middle of the shape as seen from the camera, then step back until every point fits.
   // Two passes, as the perspective shifts the middle a little.
   let c = c0.clone(), R = 0;
   for (let pass=0;pass<2;pass++){
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    pts.forEach(p => { const q = p.clone().sub(c), z = q.dot(toCam), k = R > 0 ? R/(R - z) : 1, x = q.dot(r)*k, y = q.dot(u)*k;
+    pts.forEach(p => { const q = p.clone().sub(c), z = q.dot(toCam), k = R > 0 && !orthoView ? R/(R - z) : 1, x = q.dot(r)*k, y = q.dot(u)*k;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; });
     c.addScaledVector(r, (x0 + x1)/2).addScaledVector(u, (y0 + y1)/2);
     R = 0;
     pts.forEach(p => { const q = p.clone().sub(c), z = q.dot(toCam);
-      R = Math.max(R, z + Math.abs(q.dot(r))/(th*m), z + Math.abs(q.dot(u))/(tv*m)); });
+      R = Math.max(R, (orthoView ? 0 : z) + Math.abs(q.dot(r))/(th*m), (orthoView ? 0 : z) + Math.abs(q.dot(u))/(tv*m)); });
   }
   dist = R / camFit();
   pan3.copy(c).sub(new THREE.Vector3(0, lookY, 0));
@@ -2780,9 +2784,17 @@ function render(){
   if (!renderer) return;
   const R = camFit() * dist;
   target3.set(0, lookY, 0).add(pan3);
-  camera.position.set(Math.sin(rot.y)*Math.cos(rot.x)*R, Math.sin(rot.x)*R, Math.cos(rot.y)*Math.cos(rot.x)*R).add(target3);
-  camera.lookAt(target3); camera.updateMatrixWorld();
-  if (gridMat) { gridMat.uniforms.uCam.value.copy(camera.position); gridMat.uniforms.uNear.value = R*0.9; gridMat.uniforms.uFar.value = R*2.2; }   // fade with the zoom
+  const dir = new THREE.Vector3(Math.sin(rot.y)*Math.cos(rot.x), Math.sin(rot.x), Math.cos(rot.y)*Math.cos(rot.x));
+  pcam.position.copy(dir).multiplyScalar(R).add(target3);
+  pcam.lookAt(target3); pcam.updateMatrixWorld();
+  if (orthoView) {   // the same view size at the look-at point as the perspective camera, without perspective
+    const hh = R*Math.tan(pcam.fov*Math.PI/360), hw = hh*pcam.aspect, back = R + 60;
+    ocam.left = -hw; ocam.right = hw; ocam.top = hh; ocam.bottom = -hh; ocam.near = 0.1; ocam.far = back + 200;
+    ocam.position.copy(dir).multiplyScalar(back).add(target3); ocam.up.copy(pcam.up);
+    ocam.lookAt(target3); ocam.updateProjectionMatrix(); ocam.updateMatrixWorld();
+    camera = ocam;
+  } else camera = pcam;
+  if (gridMat) { gridMat.uniforms.uCam.value.copy(pcam.position); gridMat.uniforms.uNear.value = R*0.9; gridMat.uniforms.uFar.value = R*2.2; }   // fade with the zoom
   renderer.render(scene, camera);
   if (ends) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
