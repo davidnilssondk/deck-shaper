@@ -399,6 +399,9 @@ body:not(.fb-mode) .fb-only{display:none}
 .dyb-grip:hover,.dyb-h.on .dyb-grip{background:#8dffaa}
 /* the name and value show while you point at or drag a grip, so a dozen handles don't crowd the view */
 .dyb-lbl{display:none}
+/* the name floats just above each grip, always */
+.dyb-name{position:absolute;transform:translate(-50%,-100%);font:600 10px var(--f-body);color:#dbffe5;background:rgba(18,40,25,.78);border-radius:3px;padding:0 4px;white-space:nowrap;pointer-events:none;line-height:14px}
+.dyb-h:has(.dyb-grip:hover) .dyb-name,.dyb-h.on .dyb-name{display:none}
 .dyb-h:has(.dyb-grip:hover) .dyb-lbl,.dyb-h.on .dyb-lbl{display:block}
 .dyb-h:has(.dyb-grip:hover),.dyb-h.on{z-index:4}
 .dyb-lbl{position:absolute;font:600 11px var(--f-body);color:#dbffe5;background:rgba(18,40,25,.88);border:1px solid #3ddc6a;border-radius:3px;padding:1px 6px;white-space:nowrap;pointer-events:none}
@@ -765,9 +768,9 @@ body.tablet{overflow:hidden;overscroll-behavior:none}
 <script>
 (() => {
   const SPLASH_UPDATED = '2026-12-10';
-  const SPLASH_NEW = 'New: DYB has handles for width, wheelbase, flat before kick, and the nose and tail length, kick, bend, taper and roundness.';
+  const SPLASH_NEW = 'New: every DYB handle has its name floating above it.';
   // Version: bump with each published update (big new feature: 1.x -> 1.(x+1); small fix: 1.3 -> 1.3.1).
-  const APP_VERSION = '1.4.1';
+  const APP_VERSION = '1.4.2';
   const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const [y, m, d] = SPLASH_UPDATED.split('-').map(Number), when = d + ' ' + MONTHS[m - 1] + ' ' + y;
   document.getElementById('appVer').textContent = 'Version ' + APP_VERSION + ' · updated ' + when;
@@ -2819,7 +2822,8 @@ function drawDyb(){
     const wrap = $('c3d').parentElement; dybEls = {};
     DYB.forEach(d => {
       const el = document.createElement('div'); el.className = 'dyb-h'; el.hidden = true;
-      el.innerHTML = '<i class="dyb-stem"></i><b class="dyb-grip"></b><span class="dyb-lbl"></span>';
+      el.innerHTML = '<i class="dyb-stem"></i><b class="dyb-grip"></b><span class="dyb-name"></span><span class="dyb-lbl"></span>';
+      el.querySelector('.dyb-name').textContent = d.name;
       const grip = el.querySelector('.dyb-grip');
       grip.title = d.rate ? `Drag up or down to change ${d.name}` : `Drag along the line to change ${d.name}`;
       grip.addEventListener('pointerdown', e => dybStart(e, d, el));
@@ -2838,6 +2842,7 @@ function drawDyb(){
     const gx = ux*STEM, gy = uy*STEM;
     const stem = el.querySelector('.dyb-stem'); stem.style.width = STEM + 'px'; stem.style.transform = `rotate(${Math.atan2(uy, ux)}rad)`;
     const grip = el.querySelector('.dyb-grip'); grip.style.left = (gx - 9) + 'px'; grip.style.top = (gy - 9) + 'px';
+    const nm = el.querySelector('.dyb-name'); nm.style.left = gx + 'px'; nm.style.top = (gy - 11) + 'px';
     const lbl = el.querySelector('.dyb-lbl');
     lbl.style.left = (gx + (ux < -0.3 ? -12 : 12)) + 'px'; lbl.style.top = (gy - 8) + 'px';
     lbl.style.transform = ux < -0.3 ? 'translateX(-100%)' : '';
