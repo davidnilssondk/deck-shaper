@@ -1,7 +1,7 @@
 /* Shape GOAT offline support.
    Everything the app loads (the page, which carries three.js and its fonts, the manual, icons) is kept in a cache as it's fetched.
    Online, the newest version is always fetched first; offline, the cached copy is used. */
-const CACHE = 'shape-goat-v6';
+const CACHE = 'shape-goat-v7';
 const CORE = ['deck-shaper.html', 'manual.html', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
